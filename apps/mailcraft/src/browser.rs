@@ -355,11 +355,15 @@ pub fn unix_commands(url: &str, browser: Option<&str>) -> Vec<std::process::Comm
 
 /// The system's own way of opening a page: Windows' shell handler (`rundll32`), macOS' `open`,
 /// elsewhere `$BROWSER` and the desktop's openers. Nothing else is run, and never through a shell.
+#[cfg_attr(target_os = "android", allow(unreachable_code))]
 pub fn system_open(url: &str) -> bool {
     let Some(url) = normalised(url) else {
         log::warn!("browser: an address of a kind that is never opened was refused");
         return false;
     };
+    // Android (fork-only, FORK.md): the app the system has for it, through an intent.
+    #[cfg(target_os = "android")]
+    return crate::android::open_url(&url);
     #[cfg(windows)]
     let commands: Vec<_> = windows_command(&url, std::env::var_os("SystemRoot")).into_iter().collect();
     #[cfg(target_os = "macos")]

@@ -30,9 +30,6 @@ mailcraft-net = { workspace = true }
 mailcraft-ews = { workspace = true }
 # OpenPGP keys kept in GnuPG (#30): the conversation with gpg-agent; finding and opening its socket is `gpg_agent.rs`.
 mailcraft-assuan = { workspace = true }
-# `clipboard`: since 0.37 eframe has copy and paste behind a feature of its own (on by default, and
-# we turn the defaults off); without it nothing is copied, on any platform.
-eframe = { workspace = true, features = ["default_fonts", "wgpu", "accesskit", "wayland", "x11", "clipboard"] }
 egui = { workspace = true }
 # The monitors connected now, which egui doesn't list, so that a window restored onto a monitor
 # that is gone opens on the main one (#719): read from the window eframe made. Already in the
@@ -200,8 +197,45 @@ zeroize = "1"
 # The control server's random key (the operating system's source, as the sign-in's); also signs a
 # release in the update test (`update_flow`).
 ring = { workspace = true }
+
+# Not on Android, which has neither (fork-only, FORK.md: `src/android/` stands in with the
+# system's own clipboard).
+[target.'cfg(not(any(target_arch = "wasm32", target_os = "android")))'.dependencies]
 rfd = { workspace = true }
 # The system's clipboard with HTML on it, for copying and pasting formatted text in a message
 # being written (egui's own clipboard carries text only). Already in the tree: egui's window
 # layer copies text through it.
 arboard = { version = "3.7", default-features = false, features = ["image-data"] }
+
+# `clipboard`: since 0.37 eframe has copy and paste behind a feature of its own (on by default, and
+# we turn the defaults off); without it nothing is copied, on any platform. On Android (fork-only)
+# eframe has accesskit only with GameActivity, whose keyboard text winit drops; NativeActivity's
+# keyboard arrives as keys, so Android builds without it.
+[target.'cfg(not(target_os = "android"))'.dependencies.eframe]
+workspace = true
+features = ["default_fonts", "wgpu", "accesskit", "wayland", "x11", "clipboard"]
+
+[target.'cfg(target_os = "android")'.dependencies.eframe]
+workspace = true
+features = ["default_fonts", "wgpu", "clipboard"]
+
+# Android (fork-only, FORK.md): the same program, as the library the system's NativeActivity loads
+# (`src/android/`). The system's own services are reached through JNI with safe calls; the TLS
+# verifier is set up with the app's Context before the first connection. Both already in the tree
+# (android-activity's and mailcraft-net's); `android_main` is exported by `mailcraft-android-entry`.
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.22.4"
+rustls-platform-verifier = "0.7.1"
+mailcraft-android-entry = { path = "../../crates/android-entry" }
+
+[features]
+# The Android build: winit's NativeActivity backend (`--features android`, for the library below).
+android = ["eframe/android-native-activity", "winit/android-native-activity"]
+
+# The program as a shared library for Android (`android_main`, `src/android/`): the same source as
+# the desktop binary, built only with `--features android` (`apps/mailcraft-tablet`).
+[[example]]
+name = "mailcraft_android"
+path = "src/main.rs"
+crate-type = ["cdylib"]
+required-features = ["android"]

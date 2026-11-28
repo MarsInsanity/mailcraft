@@ -17,7 +17,12 @@ pub fn store() -> Option<std::sync::Arc<dyn SecretStore>> {
     {
         Some(std::sync::Arc::new(os::OsStore::default()))
     }
-    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux", target_os = "freebsd")))]
+    // Android (fork-only, FORK.md): sealed by a key in the Android Keystore.
+    #[cfg(target_os = "android")]
+    {
+        crate::android::secrets::store()
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux", target_os = "freebsd", target_os = "android")))]
     {
         None
     }

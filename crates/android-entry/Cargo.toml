@@ -1,0 +1,12 @@
+[package]
+name = "mailcraft-android-entry"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "The entry point Android's NativeActivity calls, for the desktop program on Android"
+
+[lints]
+workspace = true
+
+[dependencies]

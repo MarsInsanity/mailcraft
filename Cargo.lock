@@ -3108,9 +3108,11 @@ dependencies = [
  "encoding_rs",
  "fmv-macos-events",
  "image",
+ "jni",
  "keyring-core",
  "ksni",
  "log",
+ "mailcraft-android-entry",
  "mailcraft-assuan",
  "mailcraft-charset",
  "mailcraft-control-key",
@@ -3135,6 +3137,7 @@ dependencies = [
  "rfd",
  "ring",
  "rsa 0.10.0",
+ "rustls-platform-verifier",
  "security-framework",
  "serde_json",
  "sha2 0.11.1",
@@ -3153,6 +3156,10 @@ dependencies = [
  "zbus-secret-service-keyring-store",
  "zeroize",
 ]
+
+[[package]]
+name = "mailcraft-android-entry"
+version = "0.15.0"
 
 [[package]]
 name = "mailcraft-assuan"

@@ -33,6 +33,8 @@ mod browser;
 mod calendar_flow;
 #[cfg(test)]
 mod categories_job_tests;
+// Android (fork-only, FORK.md): the system's own clipboard and file dialogs stand in.
+#[cfg_attr(target_os = "android", path = "android/clipboard.rs")]
 mod clipboard;
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 mod clipboard_mime;
@@ -60,7 +62,11 @@ mod ews_up_flow;
 mod favorites_flow;
 #[cfg(test)]
 mod favorites_organisation_flow;
+#[cfg_attr(target_os = "android", path = "android/file_dialogs.rs")]
 mod file_dialogs;
+// The desktop program on Android: its entry, folders and the system's services (FORK.md).
+#[cfg(target_os = "android")]
+mod android;
 mod file_launcher;
 #[cfg(windows)]
 mod recent_attachments;
@@ -1515,6 +1521,7 @@ fn content_later(
 /// Said when the mailbox is open in a MailCraft that doesn't answer: opening it a second time
 /// would let two windows save over each other, so this start ends here.
 fn already_open() {
+    #[cfg(not(target_os = "android"))]
     let _ = rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Warning)
         .set_title("MailCraft")
@@ -1655,6 +1662,11 @@ fn main() -> eframe::Result {
     if let Some(icon) = app_icon() {
         options.viewport = options.viewport.with_icon(icon);
     }
+    // Android: the window is the activity the system started the program in (FORK.md).
+    #[cfg(target_os = "android")]
+    {
+        options.android_app = android::app();
+    }
     // Under Wayland the window layer's clipboard can't see a picture or HTML (in the Flatpak it
     // has no clipboard of its own at all): the clipboard keys are handled by `mailcraft_ui_egui::paste_keys` (#1217).
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
@@ -1687,6 +1699,9 @@ fn main() -> eframe::Result {
     run_window(
         options,
         Box::new(move |cc| {
+            // Android: the window's context, to close it if the system starts the program again.
+            #[cfg(target_os = "android")]
+            android::window_opened(&cc.egui_ctx);
             #[cfg(any(target_os = "linux", target_os = "freebsd"))]
             if let Some(browser) = BROWSER.get() {
                 browser.set_window(&cc.egui_ctx);
