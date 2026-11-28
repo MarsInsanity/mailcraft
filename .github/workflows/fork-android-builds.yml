@@ -1,0 +1,341 @@
+name: "Fork: Android builds"
+
+# FORK-ONLY (MarsInsanity/mailcraft). Not part of upstream UCSLabs/mailcraft: it lives in a file
+# name upstream doesn't use, so merging upstream into this fork never conflicts with it. See FORK.md.
+#
+# Every push to main that changes what goes into the Android app builds a signed APK and publishes
+# it as a GitHub release, the newest marked Latest, for Obtainium to pick up. Each build's version
+# is upstream's version plus the commit count of main (`0.12.0-b4321`): the release tag, the APK's
+# versionName and its versionCode (4321) all come from it, so every build is newer than the last
+# and a re-run of the same commit is the same version (and is skipped if already released).
+#
+# The same shape as upstream's android.yml, and `cargo xtask workflows` holds it to the same rules:
+#
+#   plan     no secret. Works out the version, whether it is released already, and the pins the
+#            build uses (Rust toolchain, Android SDK pieces, cargo-ndk), read from upstream's own
+#            .github/workflows/android.yml, so a toolchain or NDK bump upstream is followed here
+#            without editing this file.
+#   build    no secret. cargo-ndk, the Rust library, Gradle: an unsigned release APK, handed on by
+#            digest (packaging/ci/handoff.sh). Pull requests stop here: they check that it builds.
+#   release  the signing key (repository secrets), main only. Checks the digest, signs the APK
+#            (zipalign -P 16, apksigner v2/v3), publishes the release and keeps the newest
+#            ten. It never runs cargo, Gradle or anything built.
+#
+# One-time setup (FORK.md): Actions enabled on the fork, and the repository secrets
+# ANDROID_UPLOAD_KEYSTORE_BASE64, ANDROID_UPLOAD_KEYSTORE_PASSWORD, ANDROID_UPLOAD_KEY_ALIAS
+# (and ANDROID_UPLOAD_KEY_PASSWORD when the key's password differs from the store's). Keep the
+# keystore safe: Android only installs an update signed by the same key.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/mailcraft-android/**"
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".cargo/**"
+      - "packaging/env.sh"
+      - ".github/workflows/android.yml"
+      - ".github/workflows/fork-android-builds.yml"
+      # Nothing of these reaches the APK.
+      - "!crates/ui-egui/**"
+      - "!crates/mcp/**"
+      - "!crates/control-key/**"
+      - "!crates/**/tests.rs"
+      - "!crates/**/*_tests.rs"
+      - "!crates/**/tests/**"
+      - "!crates/**/benches/**"
+      - "!apps/mailcraft-android/app/src/test/**"
+      - "!apps/mailcraft-android/app/src/androidTest/**"
+      - "!**/*.md"
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/mailcraft-android/**"
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".cargo/**"
+      - ".github/workflows/fork-android-builds.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read # the jobs below say what more they need
+
+# One build at a time per branch; a push that comes while one runs waits, and only the newest
+# waiting push is built (a release is never cut in half).
+concurrency:
+  group: fork-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Plan
+    # Upstream has its own release workflow; this one is for forks.
+    if: github.repository != 'UCSLabs/mailcraft'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # checkout only
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      code: ${{ steps.v.outputs.code }}
+      release: ${{ steps.v.outputs.release }}
+      rust: ${{ steps.pins.outputs.rust }}
+      cargo_ndk: ${{ steps.pins.outputs.cargo_ndk }}
+      sdk: ${{ steps.pins.outputs.sdk }}
+      build_tools: ${{ steps.pins.outputs.build_tools }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The whole history (without file contents) for the commit count.
+          fetch-depth: 0
+          filter: blob:none
+      - name: Pins from upstream's android.yml
+        id: pins
+        run: |
+          set -euo pipefail
+          wf=.github/workflows/android.yml
+          rust="$(sed -n 's/^ *toolchain: *\([0-9][0-9.]*\).*/\1/p' "$wf" | head -n 1)"
+          cargo_ndk="$(sed -n 's/.*cargo install cargo-ndk --locked --version \([0-9][0-9.]*\).*/\1/p' "$wf" | head -n 1)"
+          sdk="$(grep -o '"\(platforms\|build-tools\|ndk\);[A-Za-z0-9._-]*"' "$wf" | tr -d '"' | sort -u | tr '\n' ' ' | sed 's/ $//')"
+          build_tools="$(printf '%s\n' "$sdk" | tr ' ' '\n' | sed -n 's/^build-tools;//p' | head -n 1)"
+          for pair in "rust=$rust" "cargo_ndk=$cargo_ndk" "sdk=$sdk" "build_tools=$build_tools"; do
+            if [ -z "${pair#*=}" ]; then
+              echo "::error::could not read ${pair%%=*} from $wf: upstream changed its shape; update the 'Pins' step of fork-android-builds.yml"
+              exit 1
+            fi
+          done
+          case "$sdk" in *platforms\;*ndk\;*|*ndk\;*platforms\;*) ;; *)
+            echo "::error::$wf names no platform or no NDK ($sdk)"; exit 1 ;;
+          esac
+          echo "Rust $rust, cargo-ndk $cargo_ndk, SDK: $sdk"
+          { echo "rust=$rust"; echo "cargo_ndk=$cargo_ndk"; echo "sdk=$sdk"; echo "build_tools=$build_tools"; } >>"$GITHUB_OUTPUT"
+      - name: Version
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          . packaging/env.sh
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "::error::unexpected version '$VERSION' in Cargo.toml"
+            exit 1
+          fi
+          code="$(git rev-list --count HEAD)"
+          version="$VERSION-b$code"
+          release=false
+          if [ "$REF" = "refs/heads/main" ] && [ "$EVENT" != "pull_request" ]; then
+            if gh release view "$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "::notice::$version is released already; nothing to publish"
+            else
+              release=true
+            fi
+          fi
+          echo "Version $version (code $code), release: $release"
+          { echo "version=$version"; echo "code=$code"; echo "release=$release"; } >>"$GITHUB_OUTPUT"
+
+  build:
+    name: Build (unsigned)
+    needs: [plan]
+    # A pull request, a branch, or main when its version isn't out yet.
+    if: needs.plan.outputs.release == 'true' || github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read # checkout only
+    outputs:
+      digest: ${{ steps.seal.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master (no releases; pinned by hash) # zizmor: ignore[ref-version-mismatch]
+        with:
+          toolchain: ${{ needs.plan.outputs.rust }}
+          targets: aarch64-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: fork-android
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-on-failure: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: gradle-cache
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: fork-gradle-${{ runner.os }}-${{ hashFiles('apps/mailcraft-android/**/*.gradle.kts', 'apps/mailcraft-android/gradle/libs.versions.toml', 'apps/mailcraft-android/gradle/wrapper/gradle-wrapper.properties', 'apps/mailcraft-android/gradle.properties') }}
+          restore-keys: fork-gradle-${{ runner.os }}-
+      - name: Android SDK pieces the app is built with
+        env:
+          SDK: ${{ needs.plan.outputs.sdk }}
+        run: |
+          set -euo pipefail
+          read -ra pkgs <<<"$SDK"
+          for p in "${pkgs[@]}"; do
+            printf '%s' "$p" | grep -Eq '^(platforms|build-tools|ndk);[A-Za-z0-9._-]+$' || { echo "::error::bad SDK package '$p'"; exit 1; }
+          done
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "${pkgs[@]}" >/dev/null
+      - name: cargo-ndk
+        env:
+          CARGO_NDK: ${{ needs.plan.outputs.cargo_ndk }}
+        run: cargo install cargo-ndk --locked --version "$CARGO_NDK"
+      - name: Release APK, unsigned
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          CODE: ${{ needs.plan.outputs.code }}
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"  # as upstream's android.yml: Gradle on 21, the app targets 17
+          cd apps/mailcraft-android
+          build() {
+            ./gradlew --console=plain --no-daemon -PversionName="$VERSION" -PversionCode="$CODE" :app:assembleRelease 2>&1 \
+              | tee "$RUNNER_TEMP/gradle.log"
+          }
+          # One more try when Gradle could not download a plugin or dependency (a repository
+          # hiccup), as upstream's CI does; any other failure fails at once.
+          build && exit 0
+          if grep -qiE 'could not resolve plugin artifact|Could not (GET|HEAD)' "$RUNNER_TEMP/gradle.log"; then
+            echo "::warning::Gradle download failed; trying once more"
+            build
+          else
+            exit 1
+          fi
+      - name: Hand the APK on by digest
+        id: seal
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p handoff
+          cp apps/mailcraft-android/app/build/outputs/apk/release/app-release-unsigned.apk \
+            "handoff/mailcraft-android-$VERSION-unsigned.apk"
+          echo "digest=$(bash packaging/ci/handoff.sh seal handoff fork-android-unsigned)" >>"$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fork-android-unsigned
+          path: handoff/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+
+  release:
+    name: Sign and release
+    needs: [plan, build]
+    if: needs.plan.outputs.release == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write # to make the release and its tag, and to delete the oldest ones
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # History and tags, for the release notes (what changed since the last release).
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fork-android-unsigned
+          path: unsigned
+      - name: The APK is the one build made
+        env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: bash packaging/ci/handoff.sh check unsigned "fork-android-unsigned=$DIGEST"
+      - name: Signing key set up?
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$ALIAS" ]; then
+            echo "::error::The signing key is not set up: add the repository secrets ANDROID_UPLOAD_KEYSTORE_BASE64, ANDROID_UPLOAD_KEYSTORE_PASSWORD and ANDROID_UPLOAD_KEY_ALIAS (Settings > Secrets and variables > Actions; FORK.md says how to make the key). The unsigned APK is kept as the fork-android-unsigned workflow artifact; nothing was released."
+            exit 1
+          fi
+      - name: Sign the APK
+        id: sign
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          BUILD_TOOLS: ${{ needs.plan.outputs.build_tools }}
+          KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          # Without its own password the key has the store's.
+          KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD || secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tools="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
+          if [ ! -x "$tools/apksigner" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;$BUILD_TOOLS" >/dev/null
+          fi
+          ks="$RUNNER_TEMP/upload.keystore"
+          trap 'rm -f -- "$ks"' EXIT
+          printf '%s' "$KEYSTORE" | base64 --decode >"$ks"
+          mkdir -p apk
+          name="mailcraft-android-$VERSION.apk"
+          # 16 KB page alignment (zipalign -P 16), then the v2/v3 signature.
+          "$tools/zipalign" -f -P 16 4 "unsigned/mailcraft-android-$VERSION-unsigned.apk" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$ks" --ks-key-alias "$ALIAS" \
+            --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --out "apk/$name" "$RUNNER_TEMP/aligned.apk"
+          rm -f -- "$RUNNER_TEMP/aligned.apk" "apk/$name.idsig"
+          "$tools/apksigner" verify --verbose "apk/$name" | head -n 8
+          cert="$("$tools/apksigner" verify --print-certs "apk/$name" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1)"
+          echo "cert=$cert" >>"$GITHUB_OUTPUT"
+          echo "name=$name" >>"$GITHUB_OUTPUT"
+      - name: Delete the keystore
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/upload.keystore"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          NAME: ${{ steps.sign.outputs.name }}
+          CERT: ${{ steps.sign.outputs.cert }}
+        run: |
+          set -euo pipefail
+          # The last fork build before this one, for what changed since.
+          prev="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName \
+            --jq '.[].tagName' | grep -E -- '-b[0-9]+$' | head -n 1 || true)"
+          {
+            echo "MailCraft for Android, built from \`$GITHUB_SHA\` of this fork's main (upstream: UCSLabs/mailcraft)."
+            echo
+            echo "Signing certificate SHA-256: \`$CERT\`"
+            echo
+            if [ -n "$prev" ] && git rev-parse -q --verify "refs/tags/$prev" >/dev/null; then
+              echo "### Changes to the Android app and its core since $prev"
+              echo
+              git log --no-merges --format='- %s (%h)' "$prev..$GITHUB_SHA" -- \
+                apps/mailcraft-android crates/mobile crates/host >"$RUNNER_TEMP/changes.txt"
+              head -n 60 "$RUNNER_TEMP/changes.txt"
+              echo
+              echo "All changes: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$prev...$GITHUB_SHA"
+            fi
+          } >"$RUNNER_TEMP/notes.md"
+          gh release create "$VERSION" "apk/$NAME" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "MailCraft for Android $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --latest
+      - name: Keep the newest ten builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt \
+            --jq 'sort_by(.createdAt) | reverse | .[].tagName' >"$RUNNER_TEMP/tags.txt"
+          { grep -E -- '-b[0-9]+$' "$RUNNER_TEMP/tags.txt" || true; } | tail -n +11 >"$RUNNER_TEMP/old.txt"
+          while read -r tag; do
+            echo "Removing the old build $tag"
+            gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          done <"$RUNNER_TEMP/old.txt"

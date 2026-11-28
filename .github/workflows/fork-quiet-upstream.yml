@@ -1,0 +1,58 @@
+name: "Fork: quiet upstream workflows"
+
+# FORK-ONLY (MarsInsanity/mailcraft); see FORK.md. Upstream's own workflows (CI, CodeQL, coverage,
+# FreeBSD, Windows on Arm, the release, the weekly runs...) already run in UCSLabs/mailcraft on the
+# very commits this fork merges, and several can't work in a fork (the protected `release`
+# environment, the storytold organisation's runners, upstream's tokens), so in this fork they only
+# repeat upstream's work and mail failures. This turns off every workflow that is not a fork-*.yml
+# one, without editing upstream's files (so merging upstream stays conflict-free).
+#
+# It runs when the workflows change on main (the first time this file lands, and whenever upstream
+# adds a workflow) and by hand. To keep some of upstream's, list their file names in the
+# repository variable FORK_KEEP_WORKFLOWS (Settings > Secrets and variables > Actions > Variables),
+# e.g. `ci.yml`, then enable them again on the Actions tab; this leaves them alone from then on.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read # the job says what it needs
+
+concurrency:
+  group: fork-quiet-upstream
+  cancel-in-progress: false
+
+jobs:
+  quiet:
+    name: Turn off upstream's workflows here
+    if: github.repository != 'UCSLabs/mailcraft'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write # to turn workflows off (PUT .../actions/workflows/{id}/disable); nothing else
+    steps:
+      - name: Turn them off
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP_LIST: ${{ vars.FORK_KEEP_WORKFLOWS }}
+        run: |
+          set -euo pipefail
+          keep=" $(printf '%s' "$KEEP_LIST" | tr ',;' '  ') "
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows?per_page=100" \
+            --jq '.workflows[] | [.id, .path, .state] | @tsv' >"$RUNNER_TEMP/workflows.tsv"
+          while IFS=$'\t' read -r id path state; do
+            file="${path##*/}"
+            case "$file" in fork-*) continue ;; esac
+            case "$path" in .github/workflows/*) ;; *) continue ;; esac  # dynamic ones (Pages, Dependabot)
+            case "$keep" in *" $file "*) echo "kept: $file ($state)"; continue ;; esac
+            if [ "$state" = "active" ]; then
+              gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$id/disable" >/dev/null
+              echo "turned off: $file"
+            else
+              echo "already off: $file ($state)"
+            fi
+          done <"$RUNNER_TEMP/workflows.tsv"
