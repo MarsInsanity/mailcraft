@@ -162,6 +162,8 @@ rules, search, the reading pane and the composer. On top of that, on Android:
   with a quiet "Checking for new mail" notification, so that its push connection (IDLE) can say
   when mail comes; a notification says which account, and the mail comes in when you open
   MailCraft;
+- the window's timers (Send/Receive on its schedule, reminders, countdowns) run while it is open
+  and untouched: it is drawn every ten seconds at least;
 - copy and paste go through the system's clipboard; links open in the app the system has for them;
   signing in on a provider's page opens the browser, which hands the answer back to MailCraft's own
   loopback address as on a computer; MailCraft is kept running for ten minutes meanwhile (a quiet
@@ -180,9 +182,11 @@ Not yet, or not quite:
   nothing: a folder asked for is taken as where to save (Save All Attachments). Import the mailbox
   files one at a time instead.
 - **Tried on an Android 14 tablet emulator:** the window, typing (letters, Backspace, emoji) with the
-  field kept in view above the keyboard, Back, Attach through the picker, Save Mailbox As into
-  Downloads. **Not tried on a device yet:** Google and Microsoft sign-in through the browser, the
-  Keystore, notifications and reminders' alarms, the background service, and TalkBack.
+  field kept in view above the keyboard, Back, Attach and Open Mailbox File through the picker, Save
+  Mailbox As into Downloads, the notifications question, reminders as notifications (from the
+  window, and from the alarms with MailCraft put away), the window's timers running without a
+  touch. **Not tried on a device yet:** Google and Microsoft sign-in through the browser, the
+  Keystore, new mail in the background (it needs a real IMAP account), and TalkBack.
 - The notifications' own words ("New mail", "Reminder", "All day") are in English: the program's
   translations don't reach the Kotlin.
 - The APK targets Android 14 (API 34).
