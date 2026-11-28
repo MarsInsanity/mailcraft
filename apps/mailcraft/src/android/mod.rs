@@ -222,8 +222,13 @@ impl egui::Plugin for WindowPlugin {
             .map(|v| v.repaint_delay)
             .filter(|d| *d > Duration::ZERO && *d < Duration::from_secs(24 * 3600))
             .and_then(|d| Instant::now().checked_add(d));
+        // (The soonest one asked for is kept: a frame that asks for none doesn't take back what
+        // an earlier one asked, as a timer asks only in the frame it was set in.)
         if let Ok(mut next) = NEXT_FRAME.lock() {
-            *next = later;
+            *next = match (*next, later) {
+                (Some(asked), Some(now)) => Some(asked.min(now)),
+                (asked, now) => asked.or(now),
+            };
         }
         for command in &output.platform_output.commands {
             if let egui::OutputCommand::CopyText(text) = command
@@ -271,7 +276,7 @@ fn visible_rect(pixels_per_point: f32) -> Option<egui::Rect> {
     Some(egui::Rect::from_min_max(egui::pos2(p(left), p(top)), egui::pos2(p(right), p(bottom))))
 }
 
-/// When the window last asked for its next frame to be drawn, if it asked for one later.
+/// The soonest frame the window asked to be drawn later and hasn't had yet.
 static NEXT_FRAME: Mutex<Option<Instant>> = Mutex::new(None);
 
 /// winit doesn't pass on a change of the visible part (the keyboard coming or going) nor of the
