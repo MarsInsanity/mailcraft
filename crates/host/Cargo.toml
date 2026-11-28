@@ -25,5 +25,6 @@ mailcraft-time = { workspace = true }
 
 [dev-dependencies]
 # The stand-in for Microsoft Graph, to show that a job sends nothing it must not.
-mailcraft-net = { workspace = true, features = ["stand-in"] }
+# And the fake IMAP and SMTP servers, for an IMAP account's run.
+mailcraft-net = { workspace = true, features = ["stand-in", "fake-servers"] }
 serde_json = { workspace = true }

@@ -9,8 +9,10 @@
 //!   ([`Taken`]), and ends the run when its answer is in.
 //!
 //! [`SendReceive::run_due`] is the two together, in the order a front end calls them every
-//! second or so. Only accounts kept in step through Microsoft Graph are run here for now
-//! ([`Step::Unsupported`] says so for the others, which a front end runs its own way).
+//! second or so. Accounts kept in step through Microsoft Graph are run here, and IMAP accounts
+//! that sign in with a password for a host that asks for them ([`SendReceive::with_imap`], the
+//! phone: [`imap`]); [`Step::Unsupported`] says so for the others, which a front end runs its own
+//! way.
 //! Secrets come from the platform's credential store and from memory, are never logged and never
 //! appear in an error's text. Nothing of a message is logged.
 //!
@@ -20,7 +22,8 @@
 //!
 //! The credential-store contract for a binding: [`SecretStore::get`] must not block on a prompt
 //! (hand in a store that answers from what it has), a refresh token is kept under
-//! [`secret_key`]`("refresh", account)` and nowhere else, and every key this module writes is
+//! [`secret_key`]`("refresh", account)` (an IMAP account's password under
+//! [`secret_key`]`("password", account)`) and nowhere else, and every key this module writes is
 //! reported once by [`SendReceive::take_written_keys`], for the binding to note in its own index
 //! so that removing all data finds it. A first sign-in is the binding's (open
 //! [`Platform::open_sign_in_page`], exchange the code) and is handed in with
@@ -39,6 +42,9 @@ use mailcraft_model::{AccountKind, Id, OAuth};
 use crate::graph::{GraphRequest, GraphResult};
 use crate::secrets::{SecretStore, secret_key};
 use crate::{Host, Platform};
+use imap::{ImapLeg, ImapRunner};
+
+mod imap;
 
 /// What a call is told of its surroundings.
 pub struct Context<'a> {
@@ -97,6 +103,12 @@ pub struct SendReceive {
     /// Accounts the owner said "not now" to (a new account's first download, with no room for
     /// it yet on a phone): nothing starts for them by itself until [`hold`](Self::hold) lets go.
     held: HashSet<Id>,
+    /// IMAP accounts that sign in with a password are run here too ([`with_imap`](Self::with_imap)).
+    imap: bool,
+    /// The passwords of this session, by account: in memory only, never in `Debug` output.
+    passwords: HashMap<Id, String>,
+    /// How an IMAP run is done: over the real network (the tests' servers are on this machine).
+    imap_runner: ImapRunner,
 }
 
 impl Default for SendReceive {
@@ -111,6 +123,9 @@ impl Default for SendReceive {
             written: Vec::new(),
             graph_only: false,
             held: HashSet::new(),
+            imap: false,
+            passwords: HashMap::new(),
+            imap_runner: imap::real_runner(),
         }
     }
 }
@@ -126,8 +141,7 @@ struct Running {
     account: Id,
     quiet: bool,
     opening: u64,
-    pieces: Receiver<GraphMailResult>,
-    answer: Receiver<GraphResult>,
+    leg: Leg,
     /// What waited to go once its first piece was in: more than that was made here since (the
     /// run look calls the run off).
     baseline: Option<usize>,
@@ -139,6 +153,12 @@ struct Running {
     errors: Vec<String>,
     /// The run reads every folder (its plan's full sweep).
     full: bool,
+}
+
+/// What a run speaks to its server: Microsoft Graph, or IMAP and SMTP.
+enum Leg {
+    Graph { pieces: Receiver<GraphMailResult>, answer: Receiver<GraphResult> },
+    Imap(ImapLeg),
 }
 
 /// What [`SendReceive::adopt_tokens`] did.
@@ -179,6 +199,9 @@ pub enum Step {
     /// The owner has to sign in for `account` (a run somebody asked for has no sign-in): the
     /// binding opens the provider's page ([`Platform::open_sign_in_page`]).
     SignIn { account: Id, oauth: Box<OAuth>, address: String },
+    /// The owner has to give `account`'s password (an IMAP account's run somebody asked for has
+    /// none): the binding asks for it, and hands it in with [`SendReceive::adopt_password`].
+    Password { account: Id },
     /// The account was left out of the round.
     LeftOut { account: Id, why: Left },
     /// The account is kept in step another way, which the front end runs.
@@ -197,7 +220,8 @@ pub enum Taken {
     /// The run is over. `errors` are lines for the owner's log (never a secret or a message).
     Done { account: Id, errors: Vec<String> },
     /// The run is over and the owner has to sign in again (`consent`: Microsoft wants the owner's
-    /// say-so first).
+    /// say-so first). For an IMAP account: its server turned the password down, which is
+    /// forgotten (here and in the credential store), and the owner gives it again.
     SignInAgain { account: Id, consent: bool },
     /// The tokens were somebody else's: the run is over and they were not kept.
     WrongPerson { account: Id },
@@ -242,10 +266,12 @@ impl SendReceive {
     }
 
     /// Whether a round may include `account` (always, unless [`graph_only`](Self::graph_only) or
-    /// it is [held](Self::hold)).
+    /// it is [held](Self::hold); with both `graph_only` and [`with_imap`](Self::with_imap), an
+    /// IMAP account that signs in with a password too).
     pub fn eligible(&self, session: &Session, account: Id) -> bool {
         !self.held.contains(&account)
-            && (!self.graph_only || session.mailbox.account(account).is_some_and(|a| a.kind == AccountKind::Microsoft && !a.is_shared()))
+            && (!self.graph_only
+                || session.mailbox.account(account).is_some_and(|a| (a.kind == AccountKind::Microsoft && !a.is_shared()) || self.runs_imap(a)))
     }
 
     /// The accounts with a server that a round may include.
@@ -293,6 +319,7 @@ impl SendReceive {
     pub fn forget(&mut self) {
         self.tokens.clear();
         self.mail_covered.clear();
+        self.passwords.clear();
         self.drop_run();
     }
 
@@ -454,6 +481,9 @@ impl SendReceive {
     /// Whether `account`'s run can go ahead with nobody asked anything: its sign-in is at hand.
     fn can_start_quietly(&self, session: &Session, ctx: &Context, account: Id) -> bool {
         let Some(a) = session.mailbox.account(account) else { return false };
+        if self.runs_imap(a) {
+            return self.password_for(session, ctx, account).is_some();
+        }
         a.kind == AccountKind::Microsoft && !a.is_shared() && self.refresh_for(session, ctx, account).is_some()
     }
 
@@ -505,6 +535,10 @@ impl SendReceive {
             session.sync_progress.leave_out(account);
             return Step::LeftOut { account, why: Left::Gone };
         };
+        // An IMAP account that signs in with a password, for a host that runs them.
+        if self.runs_imap(a) {
+            return self.start_imap(host, session, ctx, account, quiet);
+        }
         // (A shared mailbox is read with its owner's sign-in, and is the window's for now.)
         // The front end runs it (and says so in Send/Receive Progress, or leaves it out there).
         if a.kind != AccountKind::Microsoft || a.is_shared() {
@@ -584,8 +618,7 @@ impl SendReceive {
             account,
             quiet,
             opening: session.openings(),
-            pieces,
-            answer,
+            leg: Leg::Graph { pieces, answer },
             baseline: None,
             called_off: false,
             stopped: false,
@@ -605,11 +638,12 @@ impl SendReceive {
             self.drop_run();
             return Taken::Nothing;
         }
+        let Leg::Graph { pieces, answer } = &running.leg else { return self.take_imap(session, ctx) };
         let mut piece_taken = false;
         let mut over = false;
         // A few a call: each one changes the lists, and the caller should stay quick.
         for _ in 0..4 {
-            match running.pieces.try_recv() {
+            match pieces.try_recv() {
                 Ok(piece) => {
                     piece_taken = true;
                     // New mail may be waiting to be fetched whole: the background looks again.
@@ -657,7 +691,7 @@ impl SendReceive {
         if !over {
             return if piece_taken { Taken::Piece } else { Taken::Pending };
         }
-        let (mut result, answered) = match running.answer.try_recv() {
+        let (mut result, answered) = match answer.try_recv() {
             Ok(r) => (r, true),
             Err(TryRecvError::Empty) => return Taken::Pending,
             Err(TryRecvError::Disconnected) => {
