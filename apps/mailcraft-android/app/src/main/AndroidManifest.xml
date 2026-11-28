@@ -76,8 +76,16 @@
             android:name=".NoticeActionReceiver"
             android:exported="false" />
 
+        <!-- A window that changes size (split screen, a free-form or pop-up window, the tablet
+             turned, a keyboard cover attached or taken off) is laid out again in place, never made
+             again: the message being written, the one open and the list stay as they were, and
+             the layout follows the new width (a rail and two panes from 840 dp, the phone's tabs
+             and one pane below). Before, the window was made again and the composer, which lives
+             with the window, closed. A change of language, theme or font size still makes the
+             window again. -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
             android:exported="true"
             android:launchMode="singleTop">
             <intent-filter>

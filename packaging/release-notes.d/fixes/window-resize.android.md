@@ -1,0 +1,1 @@
+- On Android, turning a tablet, attaching or removing a keyboard cover, or resizing a split-screen, free-form or pop-up window keeps the message being written open: the window is laid out again at its new size instead of being made again, which closed the composer.
