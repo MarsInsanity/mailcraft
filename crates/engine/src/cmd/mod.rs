@@ -50,6 +50,8 @@ pub mod dav_sync;
 mod dav_sync_tests;
 pub mod device_limits;
 #[cfg(test)]
+mod device_limits_imap_tests;
+#[cfg(test)]
 mod device_limits_relist_tests;
 #[cfg(test)]
 mod device_limits_tests;

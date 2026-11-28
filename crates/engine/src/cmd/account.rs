@@ -969,7 +969,26 @@ pub fn sync_request(s: &Session, account: Id) -> Result<SyncRequest, CmdError> {
     // What is sent goes whole: the files a message keeps on disk are read for it.
     let outbox = s.loaded_outbox(outbox);
     let gmail_moves = gmail_moves(s, account);
-    Ok(SyncRequest { account: a.clone(), folders, outbox, max_per_folder: s.prefs.sync_limit, ops, places, gmail_moves, ..Default::default() })
+    // On a device that keeps only so much (a phone, MB3.16), its limits for the account: only its
+    // mail to keep offline is listed, and messages come whole up to its Download messages in full
+    // (a larger one comes as its header, and is fetched whole when it is opened). A computer
+    // has no such limits and asks for what it always did.
+    let (since, largest) = match s.mailbox.device_limits {
+        Some(_) => (s.mailbox.listed_since(account, now), a.download_in_full.limit().unwrap_or(0)),
+        None => (None, 0),
+    };
+    Ok(SyncRequest {
+        account: a.clone(),
+        folders,
+        outbox,
+        max_per_folder: s.prefs.sync_limit,
+        ops,
+        places,
+        gmail_moves,
+        since,
+        largest,
+        ..Default::default()
+    })
 }
 
 /// The moves between Gmail's categories made in `account` that Gmail hasn't heard of (#911), for
@@ -1130,7 +1149,7 @@ pub fn originals_waiting(s: &Session, account: Id) -> usize {
 
 /// The flags of `m` that are not as the server has them (`base`), with what they are here; `None`
 /// when all are.
-fn flag_changes(m: &Message, base: RemoteFlags) -> Option<[Option<bool>; 3]> {
+pub(super) fn flag_changes(m: &Message, base: RemoteFlags) -> Option<[Option<bool>; 3]> {
     let here = RemoteFlags::of(m, base.uid);
     let changed = |here: bool, there: bool| (here != there).then_some(here);
     let changes = [changed(here.read, base.read), changed(here.flagged, base.flagged), changed(here.answered, base.answered)];

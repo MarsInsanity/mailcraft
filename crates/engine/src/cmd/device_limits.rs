@@ -13,6 +13,10 @@
 //!   heard of, nor the message shown or one fetched this session. Nothing is asked of the server
 //!   and nothing goes from it: what left is listed again only if it comes within the window. Not
 //!   an undo step.
+//! - An IMAP account's mail is kept within them the same way: only a message the server has under
+//!   its UID in a folder it follows, with no change waiting to go up and
+//!   nothing put there from elsewhere waiting either. What leaves stays below how far its folder
+//!   was read, so it isn't downloaded again.
 
 use std::collections::{HashMap, HashSet};
 
@@ -111,6 +115,42 @@ pub fn local_bytes(m: &Message) -> u64 {
     HEADER_BYTES.saturating_add(m.subject.len() as u64).saturating_add(content_bytes(m))
 }
 
+/// What of the IMAP accounts `accounts` waits to go up: the server mailbox and UID of each message
+/// a move or a deletion waits for, and the messages waiting to be put on a server.
+fn imap_waiting(s: &Session, accounts: &HashSet<Id>) -> ImapWaiting {
+    let named =
+        s.mailbox.pending.iter().filter(|p| accounts.contains(&p.account())).map(|p| (p.account(), p.source().0.to_string(), p.source().1)).collect();
+    let placing = s.mailbox.queued.iter().filter_map(|q| if let Queued::PlaceMessage { message, .. } = q { Some(*message) } else { None }).collect();
+    ImapWaiting { named, placing }
+}
+
+/// What [`imap_waiting`] found.
+struct ImapWaiting {
+    named: HashSet<(Id, String, u32)>,
+    placing: HashSet<Id>,
+}
+
+/// Whether the server has IMAP message `m` as it is here, so that it may leave this device or go
+/// back to its headers: it has its UID in a folder that follows a server mailbox (not Drafts nor
+/// the Outbox), it isn't a draft, held, cut short, moving out or waiting to be put on a server, no
+/// change of its flags waits to go up, and no move or deletion of it either (`waiting`).
+fn imap_server_copy(s: &Session, m: &Message, waiting: &ImapWaiting) -> bool {
+    if m.uid == 0 || m.draft || !m.held.is_empty() || m.incomplete || m.moving_out.is_some() || waiting.placing.contains(&m.id) {
+        return false;
+    }
+    if m.synced.filter(|base| base.uid == m.uid).and_then(|base| super::account::flag_changes(m, base)).is_some() {
+        return false;
+    }
+    let Some(folder) = s.mailbox.folder(m.folder) else { return false };
+    if folder.remote.is_empty()
+        || folder.uid_validity == 0
+        || matches!(folder.kind, mailcraft_model::FolderKind::Drafts | mailcraft_model::FolderKind::Outbox)
+    {
+        return false;
+    }
+    !waiting.named.contains(&(m.account, folder.remote.clone(), m.uid))
+}
+
 /// The messages of the Microsoft accounts that have a change the server hasn't heard of, or are
 /// named by one waiting to go up.
 fn waiting_to_go(s: &Session) -> HashSet<Id> {
@@ -163,16 +203,25 @@ fn plan(s: &Session) -> Vec<(Id, Step)> {
     let copies = OfflineWindow::server_copies(mb);
     let window = OfflineWindow::of(mb, s.now());
     let waiting = waiting_to_go(s);
-    // (Only a Microsoft account's mail: the one kind a phone keeps in step.)
+    // (Only the mail of the kinds a phone keeps in step: a Microsoft account's, and an IMAP
+    // account's that signs in with a password or a token.)
     let microsoft: HashSet<Id> = mb.accounts.iter().filter(|a| a.kind == AccountKind::Microsoft).map(|a| a.id).collect();
+    let imap: HashSet<Id> = mb.accounts.iter().filter(|a| a.kind == AccountKind::Imap && !a.is_shared()).map(|a| a.id).collect();
+    let imap_waiting = imap_waiting(s, &imap);
+    let age = |m: &Message| if m.received != 0 { m.received } else { m.date };
+    // An IMAP message older than its account's window: what is listed starts there.
+    let imap_since: HashMap<Id, i64> = imap.iter().filter_map(|a| mb.listed_since(*a, s.now()).map(|t| (*a, t))).collect();
+    let imap_outside = |m: &Message| imap_since.get(&m.account).is_some_and(|since| age(m) != 0 && age(m) < *since);
+    let server_has = |m: &Message| {
+        if microsoft.contains(&m.account) { !copies.within(m) } else { imap.contains(&m.account) && imap_server_copy(s, m, &imap_waiting) }
+    };
     let mut may: Vec<&Message> = mb
         .messages
         .values()
         .map(|m| &**m)
-        .filter(|m| microsoft.contains(&m.account) && !copies.within(m) && m.returned == 0)
+        .filter(|m| server_has(m) && m.returned == 0)
         .filter(|m| !waiting.contains(&m.id) && !s.kept_for_now.contains(&m.id) && !s.sel.messages.contains(&m.id))
         .collect();
-    let age = |m: &Message| if m.received != 0 { m.received } else { m.date };
     may.sort_by_key(|m| (age(m), m.id));
     let mut t = Tally {
         steps: Vec::new(),
@@ -181,7 +230,7 @@ fn plan(s: &Session) -> Vec<(Id, Step)> {
         bytes: mb.messages.values().map(|m| local_bytes(m)).fold(0u64, u64::saturating_add),
     };
     // Older than its account's window: not listed on this device at all.
-    for m in may.iter().filter(|m| !window.within(m)) {
+    for m in may.iter().filter(|m| if imap.contains(&m.account) { imap_outside(m) } else { !window.within(m) }) {
         t.leave(m, 0);
     }
     // Past the cap of messages: the oldest leave.

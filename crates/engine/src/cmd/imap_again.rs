@@ -148,6 +148,52 @@ pub fn take_again(mb: &mut Mailbox, id: Id, mut read: Message) {
     }
 }
 
+/// Whether IMAP message `m` is here as its headers alone (too large for what this device takes
+/// whole, or taken back to its headers to keep within its storage, MB3.16) and may be fetched
+/// whole: it has its UID, and it isn't a draft (a draft here is the owner's own).
+pub fn headers_alone(m: &Message) -> bool {
+    (m.unfetched || m.not_downloaded > 0) && m.uid != 0 && !m.draft
+}
+
+/// Take in IMAP message `id` fetched whole on the owner's open (`bytes`, as its server keeps it),
+/// in place of the headers it was kept as ([`headers_alone`]): its text, files, header and
+/// original; where it is, its flags and categories stay. False, and nothing changed, when it is
+/// no longer headers alone (it came whole another way meanwhile, or is gone).
+pub fn take_whole(mb: &mut Mailbox, id: Id, bytes: &[u8]) -> bool {
+    if !mb.message(id).is_some_and(headers_alone) {
+        return false;
+    }
+    let mut read = crate::mime::parse_fetched_unmarked(bytes);
+    // Within what the mailbox keeps of originals in all (#30), counting the one it replaces.
+    let replaced = mb.message(id).and_then(|m| m.original.as_ref()).map_or(0, mailcraft_model::Original::size);
+    let needs = read.original.as_ref().map_or(0, |o| o.size().saturating_sub(replaced));
+    if read.original.is_some() && !mb.room_for_original(needs) {
+        read.original = None;
+    }
+    let Ok(m) = mb.message_mut(id) else { return false };
+    if !read.subject.is_empty() {
+        m.subject = read.subject;
+    }
+    if !read.from.email.is_empty() {
+        m.from = read.from;
+    }
+    m.body = read.body;
+    m.hidden_text = read.hidden_text;
+    m.attachments = read.attachments;
+    if read.original.is_some() {
+        m.original = read.original;
+    }
+    m.parts_removed = false;
+    (m.headers, m.header_block, m.fresh_stamps) = (read.headers, read.header_block, read.fresh_stamps);
+    m.headers_cut = read.headers_cut;
+    // What it is now is all of it: nothing the mailbox kept on disk of its preview is its body.
+    m.kept = None;
+    (m.unfetched, m.not_downloaded) = (false, 0);
+    m.remove_header(mailcraft_model::NOT_DOWNLOADED);
+    crate::mime::mark_drawn(m);
+    true
+}
+
 /// The messages moved out of `account` whose original is asked for from the copy they came from
 /// ([`crate::cmd::mail::check_again::ask_source`]), by that copy's folder here and UID.
 pub(crate) fn moved_out(mb: &Mailbox, account: Id) -> HashMap<(Id, u32), Id> {
