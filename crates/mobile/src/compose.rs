@@ -179,6 +179,13 @@ pub enum ComposeStart {
     Draft {
         id: u64,
     },
+    /// A message the app kept in Drafts by itself while it was being written (`compose_save`), opened
+    /// again where it was left after the app was ended: a draft continued, which a close with
+    /// `discard` (Don't Save) takes out of Drafts again, as it would have before. A message the owner
+    /// opened from Drafts is a `Draft`, which Don't Save leaves there.
+    Kept {
+        id: u64,
+    },
 }
 
 /// What can be done to the text. The range it is done to is the one given, in UTF-16 units.
@@ -306,6 +313,10 @@ fn kind_of(mode: ComposeMode) -> ComposeKind {
 fn find(s: &Session, id: u64) -> Result<&Compose, CoreError> {
     let found = if id == 0 { s.compose.as_ref() } else { s.composing_by_id(id) };
     found.ok_or_else(|| failed(s, "no message is being written"))
+}
+
+fn composing_mut(s: &mut Session, id: u64) -> Option<&mut Compose> {
+    s.compose.iter_mut().chain(s.composing.iter_mut()).find(|c| c.id == id)
 }
 
 fn view_of(s: &Session, id: u64) -> Result<ComposeView, CoreError> {
@@ -505,8 +516,8 @@ fn cap_line(people: &[AddressRecord]) -> String {
 
 #[uniffi::export]
 impl Core {
-    /// Starts a message (new, a reply, a reply to all, a forward, or a saved draft continued) and
-    /// answers it. The engine does the quoting and puts in the account's signature.
+    /// Starts a message (new, a reply, a reply to all, a forward, a saved draft continued, or one the
+    /// app kept and opens again) and answers it. The engine does the quoting and puts in the account's signature.
     pub async fn compose_start(&self, start: ComposeStart) -> Result<ComposeView, CoreError> {
         self.call(move |s| {
             let answered = match start {
@@ -549,6 +560,16 @@ impl Core {
                 ComposeStart::ReplyAll { id } => s.run("mail.replyAll", &json!({"id": id}))?,
                 ComposeStart::Forward { id } => s.run("mail.forward", &json!({"id": id}))?,
                 ComposeStart::Draft { id } => s.run("mail.editDraft", &json!({"id": id}))?,
+                ComposeStart::Kept { id } => {
+                    // Open already, it is answered as it is; opened here, it is in Drafts only because the
+                    // app saved it there in the background.
+                    let open = s.all_composing().any(|c| c.draft == Some(id));
+                    let answered = s.run("mail.editDraft", &json!({"id": id}))?;
+                    if !open && let Some(c) = answered.get("compose").and_then(Value::as_u64).and_then(|c| composing_mut(s, c)) {
+                        c.autosaved = true;
+                    }
+                    answered
+                }
             };
             let id = answered.get("compose").and_then(Value::as_u64).or_else(|| s.compose_id()).ok_or(CoreError::Internal)?;
             // A message the phone can't show (an original too long to quote, say) is not left open in
@@ -752,12 +773,15 @@ impl Core {
         .await
     }
 
-    /// Keeps the message in Drafts as the timer does (no step to undo): the five-minute save of the desktop, as often as the app asks.
-    pub async fn compose_save(&self, compose: u64) -> Result<(), CoreError> {
+    /// Keeps the message in Drafts as the timer does (no step to undo): the five-minute save of the
+    /// desktop, as often as the app asks. Answers the draft's id, the same for every save of the
+    /// message unless its draft was taken out of Drafts meanwhile: what the app records to open it
+    /// again (`ComposeStart::Kept`) once it has been ended.
+    pub async fn compose_save(&self, compose: u64) -> Result<u64, CoreError> {
         self.call(move |s| {
             let id = current(s, compose)?;
-            s.save_in_background(id)?;
-            Ok(())
+            let saved = s.save_in_background(id)?;
+            saved.get("draft").and_then(Value::as_u64).ok_or(CoreError::Internal)
         })
         .await
     }

@@ -628,6 +628,8 @@ fn every_call_with_junk_answers_and_never_panics() {
     for how in [
         ComposeStart::Reply { id: message },
         ComposeStart::Draft { id: message },
+        ComposeStart::Kept { id: message },
+        ComposeStart::Kept { id: u64::MAX },
         ComposeStart::New { account: u64::MAX, mailto: Some("mailto:\0@\u{202e}?subject=%ZZ&body=%".into()) },
         ComposeStart::New { account: 0, mailto: Some("MAILTO:a@example.org?cc=&&&==&subject".into()) },
         ComposeStart::Shared { account: u64::MAX, subject: Some("\0\r\n".into()), text: "https://\0 http:// \u{202e}https://x".into() },
