@@ -1,1 +1,0 @@
-| 2026-11-28 | MB3.x gap: the Android window is laid out again in place when its size, orientation or keyboard changes (split screen, free-form and pop-up windows, a tablet turned, a keyboard cover), so the message being written stays open; a change of language, theme or font size still makes the window again. `WindowResizeTest` holds the manifest to it |
