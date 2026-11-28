@@ -93,9 +93,8 @@ pub fn window_opened(ctx: &egui::Context) {
 ///   from a message to the list (`mail_view::compact`).
 /// - Text copied in the window goes to the system's clipboard too (egui keeps it to itself where
 ///   it has no clipboard of the system's), for pasting into other apps.
-/// - The window's timers (Send/Receive on its schedule, reminders, a countdown): a frame egui asks
-///   for later is brought about by the thread that watches the visible part, because on Android
-///   eframe's own wait for it never wakes the window.
+/// - The window's timers (Send/Receive on its schedule, reminders, a countdown) keep going: the
+///   thread that watches the visible part has the window drawn every few seconds at least.
 #[derive(Default)]
 struct WindowPlugin {
     /// The keyboard's text as it was last turned into events.
@@ -212,24 +211,6 @@ impl egui::Plugin for WindowPlugin {
                 }
             }
         }
-        // A frame the window asks for later (its timers: Send/Receive, reminders, the clock in a
-        // countdown) is brought about by `watch_content_rect`'s thread: on Android, eframe's own
-        // wait for it never wakes the window (a repaint asked for now does), so without this the
-        // window would do nothing between touches.
-        let later = output
-            .viewport_output
-            .get(&egui::ViewportId::ROOT)
-            .map(|v| v.repaint_delay)
-            .filter(|d| *d > Duration::ZERO && *d < Duration::from_secs(24 * 3600))
-            .and_then(|d| Instant::now().checked_add(d));
-        // (The soonest one asked for is kept: a frame that asks for none doesn't take back what
-        // an earlier one asked, as a timer asks only in the frame it was set in.)
-        if let Ok(mut next) = NEXT_FRAME.lock() {
-            *next = match (*next, later) {
-                (Some(asked), Some(now)) => Some(asked.min(now)),
-                (asked, now) => asked.or(now),
-            };
-        }
         for command in &output.platform_output.commands {
             if let egui::OutputCommand::CopyText(text) = command
                 && !text.is_empty()
@@ -276,16 +257,20 @@ fn visible_rect(pixels_per_point: f32) -> Option<egui::Rect> {
     Some(egui::Rect::from_min_max(egui::pos2(p(left), p(top)), egui::pos2(p(right), p(bottom))))
 }
 
-/// The soonest frame the window asked to be drawn later and hasn't had yet.
-static NEXT_FRAME: Mutex<Option<Instant>> = Mutex::new(None);
+/// How often the window is drawn at least while it is open, so that its timers keep going.
+const HEARTBEAT: Duration = Duration::from_secs(10);
 
 /// winit doesn't pass on a change of the visible part (the keyboard coming or going) nor of the
 /// keyboard's text, so a thread looks for one thirty times a second and has the window laid out
-/// again when either changes; it also brings about a frame the window asked for later
-/// ([`NEXT_FRAME`]). It ends with the run's window.
+/// again when either changes; and it has the window drawn every [`HEARTBEAT`] at least. (The
+/// window's timers, such as Send/Receive on its schedule and the reminders, ask for their next
+/// frame only in the frame they are set in, and one that comes a moment early lets the chain lapse;
+/// on a computer the pointer moving over the window starts it again, and on a tablet nothing does.)
+/// It ends with the run's window.
 fn watch_content_rect(ctx: egui::Context) {
     let spawned = std::thread::Builder::new().name("content area".into()).spawn(move || {
         let mut last = None;
+        let mut drawn = Instant::now();
         loop {
             std::thread::sleep(Duration::from_millis(33));
             let still_ours = RUN.lock().is_ok_and(|run| run.window.as_ref().is_some_and(|w| w == &ctx));
@@ -297,9 +282,9 @@ fn watch_content_rect(ctx: egui::Context) {
                 *held = area;
             }
             let now = app().map(|a| (area, a.text_input_state().text));
-            let due = NEXT_FRAME.lock().ok().and_then(|mut next| next.take_if(|at| *at <= Instant::now())).is_some();
-            if now != last || due {
+            if now != last || drawn.elapsed() >= HEARTBEAT {
                 last = now;
+                drawn = Instant::now();
                 ctx.request_repaint();
             }
         }
