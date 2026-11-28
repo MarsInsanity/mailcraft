@@ -18,29 +18,41 @@ folders as a drawer over it, and a message filling the window with Back.
   the program changed. GitHub then shows this fork as "N commits ahead" and never "behind".
 - **The fork's own files** are new files under names upstream doesn't use:
   - `FORK.md` (this file)
-  - `apps/mailcraft-tablet/`: the Gradle project that packages the program as an APK
-    (NativeActivity, no Kotlin or Java of its own). It borrows upstream's Gradle wrapper, version
-    catalogue, SDK versions and launcher icon from `apps/mailcraft-android`
+  - `apps/mailcraft-tablet/`: the Gradle project that packages the program as an APK: Android's
+    GameActivity shows the window, and a little Kotlin (`MailCraftActivity`, `Platform`,
+    `KeepAliveService`, `ReminderReceiver`) adds what needs an activity: the file picker's answers,
+    notifications, reminders' alarms, the part of the window the bars and the keyboard leave
+    visible, and keeping the program running in the background. It borrows upstream's Gradle wrapper, version catalogue, SDK versions, launcher
+    and notification icons from `apps/mailcraft-android`
   - `apps/mailcraft/src/android/`: the program's Android entry and the system's services through
-    JNI (the folders, the TLS verifier, the clipboard, opening links, the Keystore-sealed credential
-    store, the keyboard's room, Back, file dialogs)
-  - `crates/android-entry/`: one macro that exports `android_main`, the name NativeActivity calls
+    JNI (the folders, the TLS verifier, the window's event loop, the keyboard's text, the clipboard,
+    opening links and files, the Keystore-sealed credential store, file dialogs, notifications, new
+    mail and reminders in the background)
+  - `crates/android-entry/`: one macro that exports `android_main`, the name android-activity's
+    glue calls (so the program itself needs no `unsafe`)
   - `crates/ui-egui/src/mail_view/compact.rs` and `compact_tests.rs`: Mail one pane at a time in a
     narrow window
+  - `crates/ui-egui/src/keyboard_text.rs` and `keyboard_text_tests.rs`: the on-screen keyboard's
+    text (typing, autocorrect, emoji, any script) as a field's events
   - `.github/workflows/fork-android-builds.yml`: builds, signs and releases the APK
   - `.github/workflows/fork-quiet-upstream.yml`: turns off upstream's own workflows in this fork
     (they already run upstream on these commits, and several can't run in a fork); list any you
     want kept in the repository variable `FORK_KEEP_WORKFLOWS`, for example `ci.yml`
 - **Small edits to upstream's files**, each marked "fork-only" in a comment. These are the only
   places an upstream merge can conflict:
-  - `apps/mailcraft/Cargo.toml`: `rfd` and `arboard` not on Android, eframe without `accesskit`
-    there, the Android dependencies, the `android` feature and the `mailcraft_android` library
-    target (the same `main.rs` built as a `cdylib`)
+  - `apps/mailcraft/Cargo.toml`: `rfd` and `arboard` not on Android, eframe without Wayland and
+    X11 there, the Android dependencies, the `android` feature (GameActivity) and the
+    `mailcraft_android` library target (the same `main.rs` built as a `cdylib`)
   - `apps/mailcraft/src/main.rs`: the clipboard and file dialog modules swapped on Android,
-    `mod android`, the window handed the activity, its context registered, no `rfd` message box
-  - `apps/mailcraft/src/browser.rs` and `secrets.rs`: Android's way of opening a page, and its
-    credential store
+    `mod android`, the window handed the activity and run in Android's own loop (`run_window`), its
+    context registered, the IDLE watches wrapped, the reminders to come handed to the system each
+    frame (`android::reminders::follow`), no `rfd` message box
+  - `apps/mailcraft/src/browser.rs`, `secrets.rs`, `alerts.rs` and `file_launcher.rs`: Android's way
+    of opening a page, its credential store, its notifications, and opening an attachment
+  - `apps/mailcraft/src/tray.rs` and `alerts.rs`: what Android doesn't use there let be
+    (`allow(dead_code)`: it has no tray)
   - `crates/ui-egui/src/mail_view.rs`: `mod compact` and the narrow window's early return
+  - `crates/ui-egui/src/lib.rs`: `mod keyboard_text`
   - `Cargo.toml` (the workspace leaves out `apps/mailcraft-tablet`) and `xtask/src/layers.rs` (the
     layer of `crates/android-entry`)
 
@@ -87,13 +99,28 @@ git fetch upstream main && git checkout main && git merge --no-edit upstream/mai
 3. **Add the app to Obtainium** on the tablet: *Add App*, source URL
    `https://github.com/MarsInsanity/mailcraft`, then *Add*. The defaults work: each release holds one
    APK and is a normal (not pre-) release, and its tag is the APK's own version.
+4. **Google sign-in (optional; without it, Gmail is added with an app password).** Google needs an
+   OAuth client of your own (upstream's is in upstream's secrets). Upstream's
+   [`docs/google-accounts.md`](docs/google-accounts.md) › *Development registration* has the
+   details; in short:
+   1. In the [Google Cloud console](https://console.cloud.google.com/), make a project, then in
+      *Google Auth Platform*: *Branding* (an app name and your address), *Audience* (External; add
+      your Gmail address under *Test users*), *Data access* (add the scope
+      `https://mail.google.com/`, with `openid` and `email`).
+   2. *Clients › Create client*, type **Desktop app**. Keep its client ID and client secret.
+   3. Add them as repository secrets `MAILCRAFT_GOOGLE_CLIENT_ID` and `MAILCRAFT_GOOGLE_CLIENT_SECRET`
+      (*Settings › Secrets and variables › Actions*). The next build has Google sign-in.
+   While the project is in *Testing*, Google lets a Gmail sign-in last seven days, after which
+   MailCraft asks you to sign in again; *Publish app* (to *In production*) ends that, with Google's
+   "unverified app" warning shown when you sign in, which you can pass for your own client.
 
 ## What a build is
 
 - **The program:** `apps/mailcraft` built for Android (arm64) with `--features android` as the
-  library `libmailcraft_android.so`, shown by Android's own NativeActivity, drawn with wgpu
-  (Vulkan, or OpenGL ES where there is no Vulkan). The desktop program's settings, mailbox, logs and
-  caches live in the app's private storage (the XDG folders point there).
+  library `libmailcraft_android.so`, shown by Android's GameActivity (`androidx.games`, the version
+  android-activity is built for), drawn with wgpu (Vulkan, or OpenGL ES where there is no Vulkan).
+  The desktop program's settings, mailbox, logs and caches live in the app's private storage (the
+  XDG folders point there).
 - **Version:** upstream's version from `Cargo.toml` plus the number of commits on `main`, for example
   `0.15.0-b9876`. That is the release's tag and the APK's version name, and the commit number is its
   version code, so every build installs over the one before.
@@ -113,31 +140,52 @@ git fetch upstream main && git checkout main && git merge --no-edit upstream/mai
 
 ## On Android, today
 
-What works is the desktop program: every kind of account it has (IMAP and SMTP, Gmail with an app
-password, Microsoft accounts, JMAP, Exchange servers), the calendar, people, tasks, rules,
-search, the reading pane and the composer. On top of that, on Android:
+What works is the desktop program: every kind of account it has (IMAP and SMTP, Gmail with Google
+sign-in or an app password, Microsoft accounts, JMAP, Exchange servers), the calendar, people, tasks,
+rules, search, the reading pane and the composer. On top of that, on Android:
 
-- the keyboard on the screen opens when a text field is touched, and the window is laid out above it;
-- the system's Back is Escape: it closes a menu or a dialog, and in a narrow window goes back from a
-  message to the list;
-- copy and paste go through the system's clipboard (text, and the HTML of a message being written);
-- links open in the app the system has for them; signing in on a provider's page opens the browser,
-  which hands the answer to MailCraft's own loopback address as on a computer (not yet tried on a
-  device: switch back to MailCraft once the page says you're signed in);
-- passwords and sign-ins the owner asks to remember are sealed by a key in Android's Keystore.
+- **the keyboard:** it opens when a text field is touched (touch the field again to bring it back),
+  the window is laid out above it and below the status bar, and what it types arrives whole:
+  letters, swiping, autocorrect, suggestions, emoji and any script;
+- **Back** is Escape: it closes a menu or a dialog, and in a narrow window goes back from a message
+  to the list;
+- **files:** Attach, Import, Open and pictures pick through Android's own picker; Save As, exports
+  and Save All Attachments write where you choose; Open on an attachment offers it to the apps that
+  open its kind (after the same checks as on a computer);
+- **notifications** for new mail and reminders (Android 13 and later ask once); a touch opens the
+  message;
+- **reminders in the background:** the calendar's and tasks' reminders still to come are handed to
+  Android's alarms, so a reminder is raised on time while MailCraft is put away (the next 64,
+  handed over again while MailCraft is open; a restart of the tablet forgets them until MailCraft is
+  opened again);
+- **in the background:** while an IMAP account is set up, MailCraft keeps running when you leave it,
+  with a quiet "Checking for new mail" notification, so that its push connection (IDLE) can say
+  when mail comes; a notification says which account, and the mail comes in when you open
+  MailCraft;
+- copy and paste go through the system's clipboard; links open in the app the system has for them;
+  signing in on a provider's page opens the browser, which hands the answer back to MailCraft's own
+  loopback address as on a computer; MailCraft is kept running for ten minutes meanwhile (a quiet
+  "Waiting for you to sign in" notification), and you switch back to it once the page says you're
+  signed in;
+- passwords and sign-ins you ask to keep are sealed by a key in Android's Keystore;
+- screen readers: eframe's accessibility (AccessKit) is on.
 
-Not yet:
+Not yet, or not quite:
 
-- **Files:** there is no file picker on Android yet, so Attach, Import, Open and Save As answer as
-  cancelled, and an attachment can't be opened with another app.
-- **Typing:** the keyboard's text arrives as key presses (winit drops its text events), so letters,
-  digits, punctuation, swiping and autocorrect work, but emoji and characters with no key of their
-  own (accented letters, other scripts) may not arrive.
-- **In the background:** no new-mail notifications and no Send/Receive while MailCraft isn't open.
-- **Screen readers:** eframe has accessibility on Android only with GameActivity, whose keyboard
-  text winit drops, so the Android build has none.
-- **Edge to edge:** the APK targets Android 14 (API 34), so that Android 15 and later keep the
-  window clear of the status and navigation bars.
+- **In the background**, only IMAP accounts' push is listened to: Microsoft (Graph), JMAP and
+  Exchange server accounts are brought in when MailCraft is opened. Android may still hold the
+  network back in deep sleep (Doze); a connection that drops in the background is opened again when
+  MailCraft is.
+- **Importing a folder of mailboxes** (File › Open & Export › Import a Folder of Mailboxes) finds
+  nothing: a folder asked for is taken as where to save (Save All Attachments). Import the mailbox
+  files one at a time instead.
+- **Tried on an Android 14 tablet emulator:** the window, typing (letters, Backspace, emoji) with the
+  field kept in view above the keyboard, Back, Attach through the picker, Save Mailbox As into
+  Downloads. **Not tried on a device yet:** Google and Microsoft sign-in through the browser, the
+  Keystore, notifications and reminders' alarms, the background service, and TalkBack.
+- The notifications' own words ("New mail", "Reminder", "All day") are in English: the program's
+  translations don't reach the Kotlin.
+- The APK targets Android 14 (API 34).
 
 ## Building it yourself
 

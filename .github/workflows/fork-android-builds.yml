@@ -200,6 +200,11 @@ jobs:
         env:
           VERSION: ${{ needs.plan.outputs.version }}
           CODE: ${{ needs.plan.outputs.code }}
+          # The owner's own Google Desktop OAuth client (FORK.md › Google sign-in), compiled in as
+          # upstream's package.yml does; without the secrets, Gmail is added with an app password.
+          # Not signing material (`cargo xtask workflows` lets a build job hold them).
+          MAILCRAFT_GOOGLE_CLIENT_ID: ${{ secrets.MAILCRAFT_GOOGLE_CLIENT_ID }}
+          MAILCRAFT_GOOGLE_CLIENT_SECRET: ${{ secrets.MAILCRAFT_GOOGLE_CLIENT_SECRET }}
         run: |
           set -euo pipefail
           export JAVA_HOME="$JAVA_HOME_21_X64"  # as upstream's android.yml: Gradle on 21
