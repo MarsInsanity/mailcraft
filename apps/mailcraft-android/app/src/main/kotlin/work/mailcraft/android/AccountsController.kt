@@ -32,6 +32,9 @@ internal class AccountsController(
 ) {
     val ui = MutableStateFlow(AccountsUi())
 
+    /** The IMAP part of the screens (an other mail account, a password typed again), over the same state. */
+    private val imap = ImapController(api, scope, ui, accounts, changed, signedIn)
+
     fun actions(): AccountActions = AccountActions(
         onEmail = ::typed,
         onKeepSpan = { span -> chose { it.copy(span = span) } },
@@ -52,6 +55,16 @@ internal class AccountsController(
         onRestartInterrupted = ::restartInterrupted,
         onDismissInterrupted = ::dismissInterrupted,
         onRetrySave = { scope.launch { retrySave() } },
+        onOtherAccount = imap::otherAccount,
+        onMicrosoftInstead = imap::microsoftInstead,
+        onImap = imap::edit,
+        onLookUp = imap::lookUp,
+        onConnectImap = imap::connect,
+        onBackToAddress = imap::backToAddress,
+        onPasswordAsk = imap::passwordAsk,
+        onPasswordTyped = imap::passwordTyped,
+        onPasswordGive = imap::passwordGive,
+        onPasswordCancel = imap::passwordCancel,
     )
 
     /** The kept mailbox can't be written this session: the screens say so. */
@@ -99,13 +112,14 @@ internal class AccountsController(
         is AddAccountState.Form -> add.keep
         is AddAccountState.Approval -> add.keep
         is AddAccountState.Waiting -> add.keep
+        is AddAccountState.Imap -> add.form.keep
         is AddAccountState.Done -> KeepChoice()
     }
 
     private fun emailOf(add: AddAccountState): String? = when (add) {
         is AddAccountState.Form -> add.email
         is AddAccountState.Approval -> add.email
-        is AddAccountState.Waiting, is AddAccountState.Done -> null
+        is AddAccountState.Waiting, is AddAccountState.Imap, is AddAccountState.Done -> null
     }
 
     /** Which sign-in owns the Add Account screen: a result of an earlier one is never shown. */
@@ -188,6 +202,8 @@ internal class AccountsController(
     private fun leaveAdd() {
         queued = 0L
         signInOperation++
+        // (A lookup or a check of an IMAP account under way is called off: nothing is added.)
+        imap.leave()
         ui.update { it.copy(add = AddAccountState.Form()) }
     }
 
@@ -205,8 +221,13 @@ internal class AccountsController(
         }
     }
 
-    /** The core says an account's sign-in is over. */
-    fun signInNeeded(account: ULong) = ui.update { state ->
+    /** The core says an account's sign-in is over (an IMAP account's: its password is asked for again). */
+    fun signInNeeded(account: ULong) {
+        val imapAccount = accounts().any { it.id == account && signsInWithPassword(it) }
+        if (imapAccount) imap.passwordNeeded(account) else microsoftSignInNeeded(account)
+    }
+
+    private fun microsoftSignInNeeded(account: ULong) = ui.update { state ->
         val over = PermissionKind.entries.associate { StatusKey(account, it) to PermissionStatus.SignInNeeded }
         // (An answer still on its way is older than this and must not replace it.)
         over.keys.forEach { generations[it] = (generations[it] ?: 0) + 1 }
@@ -265,7 +286,8 @@ internal class AccountsController(
 
     /** Asks the core where each permission of each account stands (the Accounts page is on screen). */
     private fun refreshStatuses(shown: List<AccountItem>) {
-        shown.forEach { account ->
+        // (An IMAP account has none of Microsoft's permissions.)
+        shown.filterNot(::signsInWithPassword).forEach { account ->
             PermissionKind.entries.forEach { kind ->
                 val key = StatusKey(account.id, kind)
                 // (Not known yet, or couldn't be told the last time.)

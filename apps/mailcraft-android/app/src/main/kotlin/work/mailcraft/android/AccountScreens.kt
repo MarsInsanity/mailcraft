@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -52,7 +54,13 @@ private val Gap = 12.dp
 private val Spinner = 28.dp
 private val ChipGap = 8.dp
 
-/** Add Account: Microsoft first. Its three faces are the form, the wait, and what to do when an administrator has to approve. */
+/** How wide a form grows on a tablet: its fields stay a readable length. */
+private val FormWidth = 640.dp
+
+/**
+ * Add Account: Microsoft first. Its faces are the form, the wait, and what to do when an
+ * administrator has to approve; and an other mail account's (IMAP), [ImapAddAccount].
+ */
 @Composable
 internal fun AddAccountScreen(texts: Texts, state: AddAccountState, actions: AccountActions, onBack: () -> Unit) {
     Scaffold(
@@ -66,13 +74,20 @@ internal fun AddAccountScreen(texts: Texts, state: AddAccountState, actions: Acc
         },
     ) { padding ->
         Column(
-            modifier = Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(Gutter),
+            modifier = Modifier
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .fillMaxWidth()
+                .wrapContentWidth(Alignment.CenterHorizontally)
+                .widthIn(max = FormWidth)
+                .padding(Gutter),
             verticalArrangement = Arrangement.spacedBy(Gap),
         ) {
             when (state) {
                 is AddAccountState.Form -> AddAccountForm(texts, state, actions)
                 is AddAccountState.Waiting -> SignInWaiting(texts, actions.onCancelSignIn)
                 is AddAccountState.Approval -> ApprovalHelp(texts, state, actions)
+                is AddAccountState.Imap -> ImapAddAccount(texts, state, actions)
                 is AddAccountState.Done -> Unit
             }
         }
@@ -96,16 +111,24 @@ private fun AddAccountForm(texts: Texts, state: AddAccountState.Form, actions: A
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
     )
-    KeepOnPhone(texts, state.keep, actions)
+    KeepOnPhone(texts, state.keep, actions.onKeepSpan, actions.onStorage)
     state.notice?.let { NoticeCard(it.text(texts)) }
     Button(onClick = actions.onSignIn, modifier = Modifier.fillMaxWidth()) {
         Text(texts.t("Sign in with Microsoft"))
     }
+    HorizontalDivider(modifier = Modifier.padding(vertical = ChipGap))
+    Text(texts.t("Other mail account"), style = MaterialTheme.typography.titleMedium)
+    Text(
+        texts.t("Gmail with an app password, iCloud, Yahoo, Fastmail, or your own domain's mail server (IMAP and SMTP)."),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    OutlinedButton(onClick = actions.onOtherAccount, modifier = Modifier.fillMaxWidth()) { Text(texts.t("Set up another mail account")) }
 }
 
 /** What the phone keeps of the new account's mail: the defaults chosen, so the owner can just go on. */
 @Composable
-private fun KeepOnPhone(texts: Texts, keep: KeepChoice, actions: AccountActions) {
+internal fun KeepOnPhone(texts: Texts, keep: KeepChoice, onSpan: (KeepSpan) -> Unit, onStorage: (Long) -> Unit) {
     Text(texts.t("Mail on this phone"), style = MaterialTheme.typography.titleSmall)
     Text(
         texts.t("Recent mail is kept on this phone, and older mail stays on your mail server. Nothing is deleted from the server."),
@@ -115,13 +138,13 @@ private fun KeepOnPhone(texts: Texts, keep: KeepChoice, actions: AccountActions)
     Text(texts.t("Keep mail from the last"), style = MaterialTheme.typography.bodyLarge)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(ChipGap)) {
         KeepSpan.entries.forEach { span ->
-            FilterChip(selected = keep.span == span, onClick = { actions.onKeepSpan(span) }, label = { Text(span.label(texts)) })
+            FilterChip(selected = keep.span == span, onClick = { onSpan(span) }, label = { Text(span.label(texts)) })
         }
     }
     Text(texts.t("Space for mail, at most"), style = MaterialTheme.typography.bodyLarge)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(ChipGap)) {
         KeepChoice.STORAGE_STEPS.forEach { mb ->
-            FilterChip(selected = keep.storageMb == mb, onClick = { actions.onStorage(mb) }, label = { Text(KeepChoice.storageLabel(texts, mb)) })
+            FilterChip(selected = keep.storageMb == mb, onClick = { onStorage(mb) }, label = { Text(KeepChoice.storageLabel(texts, mb)) })
         }
     }
 }
@@ -189,7 +212,7 @@ internal fun NoAccount(texts: Texts, onAdd: () -> Unit, modifier: Modifier = Mod
     ) {
         Text(texts.t("No account yet"), style = MaterialTheme.typography.titleMedium)
         Text(
-            texts.t("Add a Microsoft account to read your mail here."),
+            texts.t("Add a Microsoft account or another mail account to read your mail here."),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -211,11 +234,18 @@ internal fun AccountsPage(texts: Texts, accounts: List<AccountItem>, ui: Account
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            PermissionKind.entries.forEach { kind ->
-                PermissionRow(texts, account, kind, ui.statuses[StatusKey(account.id, kind)] ?: PermissionStatus.Checking, actions) {
-                    // Add Account opens with the address as its hint.
-                    actions.onSignInAgain(account)
-                    onAdd()
+            if (signsInWithPassword(account)) {
+                // (Said before the list knew the account's kind, it was kept as a sign-in status.)
+                val needed = account.id in ui.passwordNeeded ||
+                    ui.statuses.any { (key, status) -> key.account == account.id && status == PermissionStatus.SignInNeeded }
+                PasswordRow(texts, account, needed, actions)
+            } else {
+                PermissionKind.entries.forEach { kind ->
+                    PermissionRow(texts, account, kind, ui.statuses[StatusKey(account.id, kind)] ?: PermissionStatus.Checking, actions) {
+                        // Add Account opens with the address as its hint.
+                        actions.onSignInAgain(account)
+                        onAdd()
+                    }
                 }
             }
             TextButton(onClick = { actions.onRemoveAsk(account) }) { Text(texts.t("Remove account")) }

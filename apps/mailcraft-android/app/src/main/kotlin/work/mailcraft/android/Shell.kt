@@ -386,6 +386,7 @@ private fun AccountDialogs(texts: Texts, data: ShellData, actions: AccountAction
         PermissionQuestionDialog(texts, question, account?.email.orEmpty(), actions)
     }
     data.accountsUi.removing?.let { RemoveAccountDialog(texts, it, actions, data.accountsUi.removeFailed) }
+    data.accountsUi.passwordAgain?.let { PasswordAgainDialog(texts, it, actions) }
 }
 
 /** The question that floats over whatever screen is showing while a sync waits for room. */

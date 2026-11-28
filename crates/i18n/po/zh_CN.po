@@ -790,6 +790,11 @@ msgid "A series that the account's server keeps can't be moved to another calend
 msgstr "无法从这里将账户服务器管理的重复日程移到其他日历：服务器不支持移动，而重新创建可能丢失单独更改过的日期。"
 
 #. what a command says
+#: crates/mobile/src/imap.rs
+msgid "A server's name is a host name, such as imap.example.org."
+msgstr ""
+
+#. what a command says
 #: crates/engine/src/cmd/auto_replies.rs
 #, fuzzy
 msgid "A shared mailbox's automatic replies are set by whoever manages it; MailCraft sets only your own account's"
@@ -964,6 +969,11 @@ msgstr "账户设置"
 msgid "Account name"
 msgstr "账户名称"
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt
+msgid "Account password"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup/senders.rs
 #, fuzzy
@@ -1066,9 +1076,8 @@ msgstr "添加共享邮箱…"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt
-#, fuzzy
-msgid "Add a Microsoft account to read your mail here."
-msgstr "添加 Microsoft 账户即可在此阅读邮件。"
+msgid "Add a Microsoft account or another mail account to read your mail here."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/chrome.rs
@@ -3196,6 +3205,11 @@ msgstr "庆祝"
 msgid "Certificates"
 msgstr "证书"
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt
+msgid "Change"
+msgstr ""
+
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
 #, fuzzy
@@ -3485,6 +3499,16 @@ msgstr "正在向 Microsoft 查询地址…"
 #, fuzzy
 msgid "Checking the calendar connection…"
 msgstr "正在检查日历连接…"
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt
+msgid "Checking with the mail server…"
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Checking your account with its mail servers…"
+msgstr ""
 
 #. what a command says
 #: crates/model/src/sync/progress.rs
@@ -3881,8 +3905,8 @@ msgstr "确认服务器"
 msgid "Confirm servers"
 msgstr "确认服务器"
 
-#. interface
-#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/exchange.rs crates/ui-egui/src/calendar_view.rs
+#. android, interface
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/exchange.rs crates/ui-egui/src/calendar_view.rs
 #, fuzzy
 msgid "Connect"
 msgstr "连接"
@@ -5507,8 +5531,8 @@ msgstr "通过邮件发送日历"
 msgid "Email Message"
 msgstr "电子邮件"
 
-#. interface
-#: crates/ui-egui/src/account_setup.rs
+#. android, interface
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Email address"
 msgstr "电子邮件地址"
@@ -5570,6 +5594,11 @@ msgstr "清空邮箱"
 #, fuzzy
 msgid "Enable Rule"
 msgstr "启用规则"
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Encryption"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -6493,6 +6522,11 @@ msgstr[0] "已转发给 {n} 人"
 msgid "Forward…"
 msgstr "转发…"
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Found in what your domain publishes for mail programs. Check them before you connect."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 #, fuzzy
@@ -6773,12 +6807,22 @@ msgid "Gmail refused to move {n} message between its categories; it is asked aga
 msgid_plural "Gmail refused to move {n} messages between its categories; they are asked again at the next run"
 msgstr[0] "Gmail 拒绝在类别之间移动 {n} 封邮件；下次运行时会再次尝试"
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt
+msgid "Gmail with an app password, iCloud, Yahoo, Fastmail, or your own domain's mail server (IMAP and SMTP)."
+msgstr ""
+
 #. what a command says
 #: crates/engine/src/cmd/account.rs
 #, fuzzy
 msgid "Gmail wouldn't move {n} message; it stays where Gmail has it"
 msgid_plural "Gmail wouldn't move {n} messages; they stay where Gmail has them"
 msgstr[0] "Gmail 未能移动 {n} 封邮件；它们保留在 Gmail 中原来的位置"
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Gmail, iCloud, Yahoo, Fastmail, or your own domain's mail, over IMAP and SMTP. Type your address and MailCraft looks for its servers; you check them before anything is sent."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -7128,8 +7172,8 @@ msgstr ""
 msgid "Help"
 msgstr "帮助"
 
-#. interface
-#: crates/ui-egui/src/reading/warnings.rs
+#. android, interface
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt crates/ui-egui/src/reading/warnings.rs
 #, fuzzy
 msgid "Hide"
 msgstr "隐藏"
@@ -7729,8 +7773,8 @@ msgstr "包含诊断信息"
 msgid "Include the original message when replying"
 msgstr "回复时包含原始邮件"
 
-#. interface
-#: crates/ui-egui/src/account_setup.rs
+#. android, interface
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Incoming mail (IMAP)"
 msgstr "接收邮件（IMAP）"
@@ -8058,6 +8102,11 @@ msgstr "可在此处阅读其邮件。所做更改保存在此邮箱中，此版
 #, fuzzy
 msgid "Its mail is kept in step through Microsoft Graph, without mail servers"
 msgstr "其邮件通过 Microsoft Graph 保持同步，无需邮件服务器"
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountDialogs.kt
+msgid "Its mail on this phone and its password are removed. Nothing is deleted from its mail server, and you can add the account again later."
+msgstr ""
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountDialogs.kt
@@ -8510,6 +8559,11 @@ msgstr "将此日历叠加到其他日历上"
 msgid "Layout"
 msgstr "布局"
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Leave empty for the usual one."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
@@ -8761,6 +8815,11 @@ msgstr "在您的日历上查找此会议…"
 #, fuzzy
 msgid "Looking for your Exchange server…"
 msgstr "正在查找您的 Exchange 服务器…"
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Looking for your mail servers…"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/check_names.rs
@@ -9015,6 +9074,11 @@ msgid "MailCraft couldn't open your browser for Microsoft's approval page. Copy 
 msgstr "MailCraft 无法打开您的浏览器访问 Microsoft 的批准页面。请复制该消息：其中的链接会打开同一页面。"
 
 #. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapAccounts.kt
+msgid "MailCraft couldn't reach the mail server securely. Check the server's name, its port and its encryption."
+msgstr ""
+
+#. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt
 #, fuzzy
 msgid "MailCraft couldn't save your latest changes yet. It will try again; if the app closes first they may be lost."
@@ -9116,6 +9180,11 @@ msgstr "MailCraft 将文件保存在系统凭据存储中，文件仍受密码�
 msgid "MailCraft keeps this account's rules on this computer: the rule runs while MailCraft is open."
 msgstr "MailCraft 将此账户的规则保存在这台计算机上，规则仅在 MailCraft 打开时运行。"
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "MailCraft knows this provider's servers."
+msgstr ""
+
 #. what a command says
 #: crates/model/src/mailbox.rs crates/model/src/mailbox_bulk.rs
 #, fuzzy
@@ -9163,6 +9232,11 @@ msgstr "MailCraft 读取密钥时无需输入密码短语，并将仍受密码�
 #, fuzzy
 msgid "MailCraft sends {host} the address this list gave for unsubscribing, which may identify you to it, and nothing else: no cookies, no sign-in. Like any connection, it also shows your internet address."
 msgstr "MailCraft 只会把此列表提供的退订地址发送给 {host}，该地址可能让对方识别出你，此外不发送任何内容：没有 Cookie，也不登录。与任何连接一样，它也会显示你的 IP 地址。"
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "MailCraft signs in to both servers over an encrypted connection before it adds the account."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/opening.rs
@@ -9679,6 +9753,11 @@ msgstr "Microsoft 应用程序 ID"
 #, fuzzy
 msgid "Microsoft account"
 msgstr "Microsoft 账户"
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Microsoft account instead"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/account_setup/help.rs
@@ -11393,7 +11472,7 @@ msgid "Not much room on this phone"
 msgstr "此手机空间不多"
 
 #. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AboutPages.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountDialogs.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TasksScreen.kt crates/ui-egui/src/account_setup/help.rs crates/ui-egui/src/task_sync.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AboutPages.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountDialogs.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TasksScreen.kt crates/ui-egui/src/account_setup/help.rs crates/ui-egui/src/task_sync.rs
 #, fuzzy
 msgid "Not now"
 msgstr "暂不"
@@ -12034,6 +12113,11 @@ msgstr "仅在我要求时"
 msgid "Only while MailCraft isn't the window in front, and only for the Inboxes of your own accounts."
 msgstr "仅在 MailCraft 不是前台窗口时通知，且只适用于您自己账户的收件箱。"
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Only your address's domain is asked about, never your address or your password."
+msgstr ""
+
 #. android, interface, ribbon
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AttachmentsView.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ReadingScreen.kt crates/ui-egui/src/attachment_open.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/reading.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
@@ -12440,6 +12524,11 @@ msgstr "其他账户和“在此计算机上”"
 msgid "Other addresses you send from"
 msgstr "您发送邮件时使用的其他地址"
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Other mail account"
+msgstr ""
+
 #. what a command says
 #: crates/engine/src/cmd/calendar_opened.rs
 #, fuzzy
@@ -12476,8 +12565,8 @@ msgstr "外出"
 msgid "Outbox"
 msgstr "发件箱"
 
-#. interface
-#: crates/ui-egui/src/account_setup.rs
+#. android, interface
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Outgoing mail (SMTP)"
 msgstr "外发邮件（SMTP）"
@@ -12632,8 +12721,8 @@ msgstr "此邮件的一部分由 {signer} 数字签名且已验证；其余部�
 msgid "Part of your mailbox is damaged"
 msgstr "您的邮箱部分损坏"
 
-#. interface
-#: crates/ui-egui/src/account_setup.rs
+#. android, interface
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Password"
 msgstr "密码"
@@ -12643,6 +12732,11 @@ msgstr "密码"
 #, fuzzy
 msgid "Password for {account}"
 msgstr "{account} 的密码"
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt
+msgid "Password or app password"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/import_pst.rs
@@ -12930,6 +13024,11 @@ msgstr "弹出"
 #, fuzzy
 msgid "Pop Out"
 msgstr "弹出"
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Port"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -14350,6 +14449,16 @@ msgstr "在邮件到达时运行此规则"
 msgid "SHA-256 fingerprint"
 msgstr "SHA-256 指纹"
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapAccounts.kt
+msgid "SSL/TLS"
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapAccounts.kt
+msgid "STARTTLS"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/reading/react.rs
 #, fuzzy
@@ -14668,6 +14777,11 @@ msgstr "请描述遇到的问题。MailCraft 不会自动发送报告；请检�
 #, fuzzy
 msgid "Say what went wrong. Nothing is sent until you press Send report, and then only what this window shows."
 msgstr "请描述遇到的问题。在您点击“发送报告”前不会发送任何内容；发送时只会发送此窗口显示的内容。"
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapAccounts.kt
+msgid "Say whether your password may go to these servers first."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/lib.rs
@@ -15107,6 +15221,11 @@ msgstr "从共享邮箱发送？"
 msgid "Send invitations"
 msgstr "发送邀请"
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Send my password to these servers"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/exchange.rs
 #, fuzzy
@@ -15467,6 +15586,11 @@ msgstr "9月"
 msgid "September"
 msgstr "9月"
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Server"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
@@ -15502,6 +15626,11 @@ msgstr "设置发件人地址"
 #, fuzzy
 msgid "Set importance"
 msgstr "设置重要性"
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt
+msgid "Set up another mail account"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/account_setup/help.rs
@@ -15624,7 +15753,7 @@ msgid "Shared mailboxes and calendars: waiting for your permission"
 msgstr "共享邮箱和日历：等待您的许可"
 
 #. android, ribbon location
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/SettingsScreen.kt crates/engine/src/cmd/calendar/share.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/SettingsScreen.kt crates/engine/src/cmd/calendar/share.rs
 #, fuzzy
 msgid "Show"
 msgstr "显示"
@@ -15997,6 +16126,11 @@ msgstr "显示在文件夹窗格中，例如“团队”或“支持”。留空
 msgid "Shown in the folder pane, such as Work or Home. Leave it empty to show the address."
 msgstr "显示在文件夹窗格中，例如“工作”或“家庭”。留空则显示地址。"
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Shown on the mail you send."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/compose.rs
 #, fuzzy
@@ -16046,6 +16180,11 @@ msgstr "再次登录"
 #, fuzzy
 msgid "Sign In Again for Automatic Replies"
 msgstr "重新登录以使用自动回复"
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt
+msgid "Sign in"
+msgstr ""
 
 #. android, interface
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt crates/ui-egui/src/account_setup.rs
@@ -16292,6 +16431,11 @@ msgstr "使用 Microsoft 登录 · 通过 Microsoft Graph 保持文件夹同步�
 #, fuzzy
 msgid "Signs in with a password"
 msgstr "使用密码登录"
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt
+msgid "Signs in with its password (IMAP)"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/backstage.rs
@@ -17343,6 +17487,11 @@ msgstr "这不是该文件的密码。"
 msgid "That key is on the card already"
 msgstr "该密钥已在卡上"
 
+#. what a command says
+#: crates/mobile/src/imap.rs
+msgid "That password can't be used."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
 #, fuzzy
@@ -17404,7 +17553,7 @@ msgid "The UCS Labs name and logo are trademarks of UCS Care Group Limited; see 
 msgstr "UCS Labs 的名称和标志是 UCS Care Group Limited 的商标；请参阅 TRADEMARKS.md。"
 
 #. what a command says
-#: crates/mobile/src/sync_api.rs
+#: crates/mobile/src/imap.rs crates/mobile/src/sync_api.rs
 #, fuzzy
 msgid "The account can't be signed in now."
 msgstr "目前无法登录该账户。"
@@ -17426,6 +17575,16 @@ msgstr "无法删除该账户。它及其登录信息仍在这里。请重试。
 #, fuzzy
 msgid "The account couldn't be added"
 msgstr "无法添加账户"
+
+#. android, what a command says
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapAccounts.kt crates/mobile/src/imap.rs
+msgid "The account couldn't be added."
+msgstr ""
+
+#. what a command says
+#: crates/mobile/src/imap.rs
+msgid "The account couldn't be checked. Try again."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -18660,11 +18819,21 @@ msgstr "服务器已响应，但响应与 Exchange 服务器不符。请在服�
 msgid "The server couldn't be searched. Try again in a few minutes."
 msgstr "无法搜索服务器。请几分钟后重试。"
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt
+msgid "The server didn't accept it: type it again"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 #, fuzzy
 msgid "The server didn't accept the user name and password. Check them, or type your user name in Server settings (DOMAIN\\user or you@example.org)."
 msgstr "服务器未接受用户名和密码。请检查这些信息，或在服务器设置中输入用户名（DOMAIN\\user 或 you@example.org）。"
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapAccounts.kt
+msgid "The server didn't accept the user name and password. Gmail, iCloud, Yahoo and some others want an app password, made in your account's security settings, not your everyday one."
+msgstr ""
 
 #. what a command says
 #: crates/engine/src/cmd/contacts_remote.rs
@@ -19176,7 +19345,7 @@ msgid "There is no earlier version to go back to."
 msgstr "没有可以返回的早期版本。"
 
 #. what a command says
-#: crates/mobile/src/fetch.rs
+#: crates/mobile/src/fetch.rs crates/mobile/src/imap.rs
 #, fuzzy
 msgid "There is no network connection."
 msgstr "没有网络连接。"
@@ -19241,6 +19410,11 @@ msgstr "这些是他人组织的会议；您受邀参加。删除它们只会将
 msgid "These are the answers this computer has been told of."
 msgstr "这些是此计算机已收到的回复。"
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "These are the usual server names for your domain. Check them with your mail provider."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
@@ -19258,6 +19432,11 @@ msgstr "这些联系人无法在此处合并：可以更改的联系人少于两
 #, fuzzy
 msgid "These could not be removed. Remove them yourself:"
 msgstr "无法移除以下项目，请自行移除："
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "These servers aren't in your address's own domain: {hosts}. Your password goes to them only if you say so."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/task_sync.rs
@@ -19349,6 +19528,11 @@ msgstr "此账户未使用 Microsoft 登录"
 msgid "This account is no longer in the mailbox."
 msgstr "此账户已不在邮箱中。"
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapAccounts.kt
+msgid "This account is on this phone already."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/category_sync.rs
 #, fuzzy
@@ -19379,6 +19563,11 @@ msgstr "此账户只能查看共享邮箱的日历“{name}”：邮箱所有者
 msgid "This account no longer uses an app password"
 msgstr "此账户不再使用应用密码"
 
+#. what a command says
+#: crates/mobile/src/sync_api.rs
+msgid "This account signs in with its password. Type it again."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
@@ -19408,6 +19597,11 @@ msgstr "此账户的收藏夹来自 Outlook，并在 Outlook 中更改（也可�
 #, fuzzy
 msgid "This account's calendar can't be asked yet: Send/Receive signs it in first."
 msgstr "暂时无法读取此账户的日历：“发送/接收”会先登录该账户。"
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Accounts.kt
+msgid "This address is a Microsoft account. Sign in on Microsoft's own page instead: no password is typed in MailCraft."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/attachment_preview.rs
@@ -19450,6 +19644,11 @@ msgstr "此版本无法连接邮件服务器（浏览器无法建立邮件连接
 #, fuzzy
 msgid "This build can't connect to mail servers, so the settings were kept without being tried. Bring mail in with File › Import, or use the desktop app."
 msgstr "此版本无法连接到邮件服务器，因此设置已保存，但未经过测试。请使用文件 › 导入导入邮件，或使用桌面应用。"
+
+#. what a command says
+#: crates/mobile/src/imap.rs
+msgid "This build can't connect to mail servers."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -20699,11 +20898,31 @@ msgstr "类型"
 msgid "Type a name in the search box to search the organisation's address list"
 msgstr "在搜索框中输入姓名以搜索组织的地址列表"
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt
+msgid "Type password"
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt
+msgid "Type the account's password, or a new app password if the old one was taken back. MailCraft checks it with the mail server before it keeps it; until then, mail isn't sent or received for this account if the server turned the old one down."
+msgstr ""
+
+#. android, what a command says
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapAccounts.kt crates/mobile/src/imap.rs
+msgid "Type the account's password."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Type the name of the incoming mail server"
 msgstr "输入接收邮件服务器的名称"
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapAccounts.kt
+msgid "Type the names of both mail servers."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -20722,6 +20941,11 @@ msgstr "输入您的地址，MailCraft 会查找您的邮件服务器和登录�
 #, fuzzy
 msgid "Type your e-mail address and MailCraft finds the rest: Microsoft 365, Outlook.com, Google and other providers, or a mailbox on this device only"
 msgstr "输入电子邮件地址，MailCraft 会查找其余设置：Microsoft 365、Outlook.com、Google 及其他服务商；也可以使用仅保存在此设备上的邮箱。"
+
+#. android, what a command says
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapAccounts.kt crates/mobile/src/imap.rs
+msgid "Type your whole e-mail address."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/backstage.rs
@@ -21025,6 +21249,11 @@ msgstr "使用应用密码"
 msgid "Use an app password instead"
 msgstr "改用应用密码"
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Use another address"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
@@ -21055,8 +21284,8 @@ msgstr "“使用系统设置”遵循 Windows 设置中的“动画效果”。
 msgid "Use {address}"
 msgstr "使用 {address}"
 
-#. interface
-#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/exchange.rs
+#. android, interface
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/exchange.rs
 #, fuzzy
 msgid "User name"
 msgstr "用户名"
@@ -21965,8 +22194,8 @@ msgstr "您的邮箱正在发送自动回复。点击以更改设置。"
 msgid "Your mailbox was repaired"
 msgstr "您的邮箱已修复"
 
-#. interface
-#: crates/ui-egui/src/account_setup.rs
+#. android, interface
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Your name"
 msgstr "您的姓名"
@@ -23634,6 +23863,11 @@ msgstr "普通"
 
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/mod.rs
+msgid "not a day to search from"
+msgstr ""
+
+#. why a mail server couldn't be used
+#: crates/proto/src/imap/mod.rs
 #, fuzzy
 msgid "not a set of messages"
 msgstr "不是一组邮件"
@@ -25049,6 +25283,11 @@ msgstr "服务器在空闲等待期间发送了不应发送的数据"
 #, fuzzy
 msgid "the server sent nothing"
 msgstr "服务器没有发送任何内容"
+
+#. why a mail server couldn't be used
+#: crates/net/src/imap_fetch.rs
+msgid "the server sent the message empty"
+msgstr ""
 
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs crates/proto/src/imap/mod.rs crates/proto/src/imap/status.rs
@@ -27691,6 +27930,10 @@ msgstr "−二进制"
 #, fuzzy
 msgid "−Lines"
 msgstr "−行"
+
+#, fuzzy
+#~ msgid "Add a Microsoft account to read your mail here."
+#~ msgstr "添加 Microsoft 账户即可在此阅读邮件。"
 
 #, fuzzy
 #~ msgid "Read-only"

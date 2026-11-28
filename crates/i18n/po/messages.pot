@@ -659,6 +659,11 @@ msgid "A series that the account's server keeps can't be moved to another calend
 msgstr ""
 
 #. what a command says
+#: crates/mobile/src/imap.rs
+msgid "A server's name is a host name, such as imap.example.org."
+msgstr ""
+
+#. what a command says
 #: crates/engine/src/cmd/auto_replies.rs
 msgid "A shared mailbox's automatic replies are set by whoever manages it; MailCraft sets only your own account's"
 msgstr ""
@@ -802,6 +807,11 @@ msgstr ""
 msgid "Account name"
 msgstr ""
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt
+msgid "Account password"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup/senders.rs
 msgid "Account's signature"
@@ -886,7 +896,7 @@ msgstr ""
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt
-msgid "Add a Microsoft account to read your mail here."
+msgid "Add a Microsoft account or another mail account to read your mail here."
 msgstr ""
 
 #. interface
@@ -2660,6 +2670,11 @@ msgstr ""
 msgid "Certificates"
 msgstr ""
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt
+msgid "Change"
+msgstr ""
+
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
 msgid ""
@@ -2897,6 +2912,16 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/calendar_sync.rs
 msgid "Checking the calendar connection…"
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt
+msgid "Checking with the mail server…"
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Checking your account with its mail servers…"
 msgstr ""
 
 #. what a command says
@@ -3229,8 +3254,8 @@ msgstr ""
 msgid "Confirm servers"
 msgstr ""
 
-#. interface
-#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/exchange.rs crates/ui-egui/src/calendar_view.rs
+#. android, interface
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/exchange.rs crates/ui-egui/src/calendar_view.rs
 msgid "Connect"
 msgstr ""
 
@@ -4577,8 +4602,8 @@ msgstr ""
 msgid "Email Message"
 msgstr ""
 
-#. interface
-#: crates/ui-egui/src/account_setup.rs
+#. android, interface
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt crates/ui-egui/src/account_setup.rs
 msgid "Email address"
 msgstr ""
 
@@ -4627,6 +4652,11 @@ msgstr ""
 #. command label
 #: crates/engine/src/cmd/rules.rs
 msgid "Enable Rule"
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Encryption"
 msgstr ""
 
 #. interface
@@ -5399,6 +5429,11 @@ msgstr[1] ""
 msgid "Forward…"
 msgstr ""
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Found in what your domain publishes for mail programs. Check them before you connect."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 msgid "Found in your domain's DNS. Your sign-in goes to a server outside your domain only after you agree."
@@ -5632,12 +5667,22 @@ msgid_plural "Gmail refused to move {n} messages between its categories; they ar
 msgstr[0] ""
 msgstr[1] ""
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt
+msgid "Gmail with an app password, iCloud, Yahoo, Fastmail, or your own domain's mail server (IMAP and SMTP)."
+msgstr ""
+
 #. what a command says
 #: crates/engine/src/cmd/account.rs
 msgid "Gmail wouldn't move {n} message; it stays where Gmail has it"
 msgid_plural "Gmail wouldn't move {n} messages; they stay where Gmail has them"
 msgstr[0] ""
 msgstr[1] ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Gmail, iCloud, Yahoo, Fastmail, or your own domain's mail, over IMAP and SMTP. Type your address and MailCraft looks for its servers; you check them before anything is sent."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -5917,8 +5962,8 @@ msgstr ""
 msgid "Help"
 msgstr ""
 
-#. interface
-#: crates/ui-egui/src/reading/warnings.rs
+#. android, interface
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt crates/ui-egui/src/reading/warnings.rs
 msgid "Hide"
 msgstr ""
 
@@ -6419,8 +6464,8 @@ msgstr ""
 msgid "Include the original message when replying"
 msgstr ""
 
-#. interface
-#: crates/ui-egui/src/account_setup.rs
+#. android, interface
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt crates/ui-egui/src/account_setup.rs
 msgid "Incoming mail (IMAP)"
 msgstr ""
 
@@ -6692,6 +6737,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 msgid "Its mail is kept in step through Microsoft Graph, without mail servers"
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountDialogs.kt
+msgid "Its mail on this phone and its password are removed. Nothing is deleted from its mail server, and you can add the account again later."
 msgstr ""
 
 #. android
@@ -7071,6 +7121,11 @@ msgstr ""
 msgid "Layout"
 msgstr ""
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Leave empty for the usual one."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 msgid "Leave empty to keep the one in use"
@@ -7279,6 +7334,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 msgid "Looking for your Exchange server…"
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Looking for your mail servers…"
 msgstr ""
 
 #. interface
@@ -7492,6 +7552,11 @@ msgid "MailCraft couldn't open your browser for Microsoft's approval page. Copy 
 msgstr ""
 
 #. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapAccounts.kt
+msgid "MailCraft couldn't reach the mail server securely. Check the server's name, its port and its encryption."
+msgstr ""
+
+#. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt
 msgid "MailCraft couldn't save your latest changes yet. It will try again; if the app closes first they may be lost."
 msgstr ""
@@ -7576,6 +7641,11 @@ msgstr ""
 msgid "MailCraft keeps this account's rules on this computer: the rule runs while MailCraft is open."
 msgstr ""
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "MailCraft knows this provider's servers."
+msgstr ""
+
 #. what a command says
 #: crates/model/src/mailbox.rs crates/model/src/mailbox_bulk.rs
 msgid "MailCraft moves a JMAP account's mail only between the folders its server has: the next Send/Receive would bring it back"
@@ -7614,6 +7684,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/reading/unsubscribe.rs
 msgid "MailCraft sends {host} the address this list gave for unsubscribing, which may identify you to it, and nothing else: no cookies, no sign-in. Like any connection, it also shows your internet address."
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "MailCraft signs in to both servers over an encrypted connection before it adds the account."
 msgstr ""
 
 #. interface
@@ -8041,6 +8116,11 @@ msgstr ""
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt
 msgid "Microsoft account"
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Microsoft account instead"
 msgstr ""
 
 #. interface
@@ -9461,7 +9541,7 @@ msgid "Not much room on this phone"
 msgstr ""
 
 #. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AboutPages.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountDialogs.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TasksScreen.kt crates/ui-egui/src/account_setup/help.rs crates/ui-egui/src/task_sync.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AboutPages.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountDialogs.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TasksScreen.kt crates/ui-egui/src/account_setup/help.rs crates/ui-egui/src/task_sync.rs
 msgid "Not now"
 msgstr ""
 
@@ -9995,6 +10075,11 @@ msgstr ""
 msgid "Only while MailCraft isn't the window in front, and only for the Inboxes of your own accounts."
 msgstr ""
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Only your address's domain is asked about, never your address or your password."
+msgstr ""
+
 #. android, interface, ribbon
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AttachmentsView.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ReadingScreen.kt crates/ui-egui/src/attachment_open.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/reading.rs crates/ui-egui/src/ribbon.rs
 msgid "Open"
@@ -10332,6 +10417,11 @@ msgstr ""
 msgid "Other addresses you send from"
 msgstr ""
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Other mail account"
+msgstr ""
+
 #. what a command says
 #: crates/engine/src/cmd/calendar_opened.rs
 msgid "Other people's calendars can be opened under a Microsoft work or school account"
@@ -10362,8 +10452,8 @@ msgstr ""
 msgid "Outbox"
 msgstr ""
 
-#. interface
-#: crates/ui-egui/src/account_setup.rs
+#. android, interface
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt crates/ui-egui/src/account_setup.rs
 msgid "Outgoing mail (SMTP)"
 msgstr ""
 
@@ -10492,14 +10582,19 @@ msgstr ""
 msgid "Part of your mailbox is damaged"
 msgstr ""
 
-#. interface
-#: crates/ui-egui/src/account_setup.rs
+#. android, interface
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt crates/ui-egui/src/account_setup.rs
 msgid "Password"
 msgstr ""
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 msgid "Password for {account}"
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt
+msgid "Password or app password"
 msgstr ""
 
 #. interface
@@ -10739,6 +10834,11 @@ msgstr ""
 #. command label, interface
 #: crates/engine/src/cmd/compose.rs crates/ui-egui/src/compose.rs
 msgid "Pop Out"
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Port"
 msgstr ""
 
 #. interface
@@ -11907,6 +12007,16 @@ msgstr ""
 msgid "SHA-256 fingerprint"
 msgstr ""
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapAccounts.kt
+msgid "SSL/TLS"
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapAccounts.kt
+msgid "STARTTLS"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/reading/react.rs
 msgid "Sad"
@@ -12170,6 +12280,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/report_problem.rs
 msgid "Say what went wrong. Nothing is sent until you press Send report, and then only what this window shows."
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapAccounts.kt
+msgid "Say whether your password may go to these servers first."
 msgstr ""
 
 #. interface
@@ -12533,6 +12648,11 @@ msgstr ""
 msgid "Send invitations"
 msgstr ""
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Send my password to these servers"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/exchange.rs
 msgid "Send my sign-in"
@@ -12834,6 +12954,11 @@ msgstr ""
 msgid "September"
 msgstr ""
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Server"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 msgid "Server Certificate"
@@ -12862,6 +12987,11 @@ msgstr ""
 #. name
 #: crates/ui-egui/src/forms.rs
 msgid "Set importance"
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt
+msgid "Set up another mail account"
 msgstr ""
 
 #. interface
@@ -12967,7 +13097,7 @@ msgid "Shared mailboxes and calendars: waiting for your permission"
 msgstr ""
 
 #. android, ribbon location
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/SettingsScreen.kt crates/engine/src/cmd/calendar/share.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/SettingsScreen.kt crates/engine/src/cmd/calendar/share.rs
 msgid "Show"
 msgstr ""
 
@@ -13274,6 +13404,11 @@ msgstr ""
 msgid "Shown in the folder pane, such as Work or Home. Leave it empty to show the address."
 msgstr ""
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Shown on the mail you send."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/compose.rs
 msgid "Shows the signature as it was designed again, as long as its text is unchanged"
@@ -13314,6 +13449,11 @@ msgstr ""
 #. command label
 #: crates/ui-egui/src/lib.rs
 msgid "Sign In Again for Automatic Replies"
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt
+msgid "Sign in"
 msgstr ""
 
 #. android, interface
@@ -13519,6 +13659,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 msgid "Signs in with a password"
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt
+msgid "Signs in with its password (IMAP)"
 msgstr ""
 
 #. interface
@@ -14396,6 +14541,11 @@ msgstr ""
 msgid "That key is on the card already"
 msgstr ""
 
+#. what a command says
+#: crates/mobile/src/imap.rs
+msgid "That password can't be used."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
 msgid "That paste was just made, so nothing was pasted again"
@@ -14447,7 +14597,7 @@ msgid "The UCS Labs name and logo are trademarks of UCS Care Group Limited; see 
 msgstr ""
 
 #. what a command says
-#: crates/mobile/src/sync_api.rs
+#: crates/mobile/src/imap.rs crates/mobile/src/sync_api.rs
 msgid "The account can't be signed in now."
 msgstr ""
 
@@ -14464,6 +14614,16 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/exchange.rs
 msgid "The account couldn't be added"
+msgstr ""
+
+#. android, what a command says
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapAccounts.kt crates/mobile/src/imap.rs
+msgid "The account couldn't be added."
+msgstr ""
+
+#. what a command says
+#: crates/mobile/src/imap.rs
+msgid "The account couldn't be checked. Try again."
 msgstr ""
 
 #. interface
@@ -15493,9 +15653,19 @@ msgstr ""
 msgid "The server couldn't be searched. Try again in a few minutes."
 msgstr ""
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt
+msgid "The server didn't accept it: type it again"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 msgid "The server didn't accept the user name and password. Check them, or type your user name in Server settings (DOMAIN\\user or you@example.org)."
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapAccounts.kt
+msgid "The server didn't accept the user name and password. Gmail, iCloud, Yahoo and some others want an app password, made in your account's security settings, not your everyday one."
 msgstr ""
 
 #. what a command says
@@ -15931,7 +16101,7 @@ msgid "There is no earlier version to go back to."
 msgstr ""
 
 #. what a command says
-#: crates/mobile/src/fetch.rs
+#: crates/mobile/src/fetch.rs crates/mobile/src/imap.rs
 msgid "There is no network connection."
 msgstr ""
 
@@ -15985,6 +16155,11 @@ msgstr ""
 msgid "These are the answers this computer has been told of."
 msgstr ""
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "These are the usual server names for your domain. Check them with your mail provider."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 msgid "These calendar items can't be shown to you as one batch, so nothing was asked or done."
@@ -15998,6 +16173,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/data_removal.rs
 msgid "These could not be removed. Remove them yourself:"
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "These servers aren't in your address's own domain: {hosts}. Your password goes to them only if you say so."
 msgstr ""
 
 #. interface
@@ -16075,6 +16255,11 @@ msgstr ""
 msgid "This account is no longer in the mailbox."
 msgstr ""
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapAccounts.kt
+msgid "This account is on this phone already."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/category_sync.rs
 msgid "This account may not change its categories through Microsoft Graph"
@@ -16100,6 +16285,11 @@ msgstr ""
 msgid "This account no longer uses an app password"
 msgstr ""
 
+#. what a command says
+#: crates/mobile/src/sync_api.rs
+msgid "This account signs in with its password. Type it again."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 msgid "This account was added by a newer version of MailCraft. This version keeps it as it is and doesn't send or receive with it: use the newer version for that, and to change its settings."
@@ -16123,6 +16313,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/calendar_sync.rs
 msgid "This account's calendar can't be asked yet: Send/Receive signs it in first."
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Accounts.kt
+msgid "This address is a Microsoft account. Sign in on Microsoft's own page instead: no password is typed in MailCraft."
 msgstr ""
 
 #. interface
@@ -16158,6 +16353,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 msgid "This build can't connect to mail servers, so the settings were kept without being tried. Bring mail in with File › Import, or use the desktop app."
+msgstr ""
+
+#. what a command says
+#: crates/mobile/src/imap.rs
+msgid "This build can't connect to mail servers."
 msgstr ""
 
 #. interface
@@ -17197,9 +17397,29 @@ msgstr ""
 msgid "Type a name in the search box to search the organisation's address list"
 msgstr ""
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt
+msgid "Type password"
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PasswordScreens.kt
+msgid "Type the account's password, or a new app password if the old one was taken back. MailCraft checks it with the mail server before it keeps it; until then, mail isn't sent or received for this account if the server turned the old one down."
+msgstr ""
+
+#. android, what a command says
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapAccounts.kt crates/mobile/src/imap.rs
+msgid "Type the account's password."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 msgid "Type the name of the incoming mail server"
+msgstr ""
+
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapAccounts.kt
+msgid "Type the names of both mail servers."
 msgstr ""
 
 #. interface
@@ -17215,6 +17435,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/backstage.rs
 msgid "Type your e-mail address and MailCraft finds the rest: Microsoft 365, Outlook.com, Google and other providers, or a mailbox on this device only"
+msgstr ""
+
+#. android, what a command says
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapAccounts.kt crates/mobile/src/imap.rs
+msgid "Type your whole e-mail address."
 msgstr ""
 
 #. interface
@@ -17472,6 +17697,11 @@ msgstr ""
 msgid "Use an app password instead"
 msgstr ""
 
+#. android
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt
+msgid "Use another address"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 msgid "Use https:// instead"
@@ -17497,8 +17727,8 @@ msgstr ""
 msgid "Use {address}"
 msgstr ""
 
-#. interface
-#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/exchange.rs
+#. android, interface
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/exchange.rs
 msgid "User name"
 msgstr ""
 
@@ -18250,8 +18480,8 @@ msgstr ""
 msgid "Your mailbox was repaired"
 msgstr ""
 
-#. interface
-#: crates/ui-egui/src/account_setup.rs
+#. android, interface
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ImapScreens.kt crates/ui-egui/src/account_setup.rs
 msgid "Your name"
 msgstr ""
 
@@ -19647,6 +19877,11 @@ msgstr ""
 
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/mod.rs
+msgid "not a day to search from"
+msgstr ""
+
+#. why a mail server couldn't be used
+#: crates/proto/src/imap/mod.rs
 msgid "not a set of messages"
 msgstr ""
 
@@ -20827,6 +21062,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/reading/images.rs
 msgid "the server sent nothing"
+msgstr ""
+
+#. why a mail server couldn't be used
+#: crates/net/src/imap_fetch.rs
+msgid "the server sent the message empty"
 msgstr ""
 
 #. why a mail server couldn't be used

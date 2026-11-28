@@ -170,10 +170,27 @@ internal interface AccountsApi {
     fun approvalLink(email: String): String?
 
     fun cancel()
+
+    /** Looks up the servers of [email] for an IMAP account (on the owner's Connect: only its domain goes out). */
+    suspend fun lookUp(email: String, keep: KeepChoice, name: String): LookupResult = LookupResult.Failed("")
+
+    /** Adds the IMAP account [form] describes, once its servers took its password. */
+    suspend fun addImap(form: ImapForm): ImapResult = ImapResult.Failed("")
+
+    /** Gives an IMAP account's password again, checked with its servers first. */
+    suspend fun givePassword(account: ULong, password: Secret): ImapResult = ImapResult.Failed("")
 }
 
 /** [AccountsApi] over the Rust core. What it hands the screens carries no token: the core keeps those. */
 internal class CoreAccounts(private val core: Core, private val handback: SignInHandback) : AccountsApi {
+    private val imap = CoreImap(core)
+
+    override suspend fun lookUp(email: String, keep: KeepChoice, name: String): LookupResult = imap.lookUp(email, keep, name)
+
+    override suspend fun addImap(form: ImapForm): ImapResult = imap.add(form)
+
+    override suspend fun givePassword(account: ULong, password: Secret): ImapResult = imap.givePassword(account, password)
+
     override suspend fun signIn(email: String, keep: KeepChoice): SignInResult {
         // (If the system closes the app while the page is open, the next start knows this was under way.)
         // One at a time: a second is refused here and leaves the first's hand-back as it is.
@@ -259,6 +276,9 @@ internal sealed interface Notice {
 
     data object NoBrowser : Notice
 
+    /** A lookup for an other mail account found the address is a Microsoft account's. */
+    data object IsMicrosoft : Notice
+
     class Failed(val reason: String) : Notice
 
     /** The notice in plain words; what a person can do next is in it. */
@@ -268,6 +288,7 @@ internal sealed interface Notice {
         Cancelled -> texts.t("The sign-in was cancelled.")
         OrganisationBlocks -> texts.t("Your organisation's rules (Conditional Access) don't allow MailCraft to sign you in on this phone. This is your organisation's policy, not a fault in MailCraft or in your phone. Ask the people who run your organisation's mail whether sign-in from this kind of app can be allowed.")
         NoBrowser -> texts.t("MailCraft couldn't open a browser for Microsoft's page. Install or enable a browser, then try again.")
+        IsMicrosoft -> texts.t("This address is a Microsoft account. Sign in on Microsoft's own page instead: no password is typed in MailCraft.")
         is Failed -> texts.t("The sign-in didn't go through.") + reason.takeIf { it.isNotBlank() }?.let { "\n$it" }.orEmpty()
     }
 }
@@ -282,6 +303,9 @@ internal sealed interface AddAccountState {
 
     /** An administrator has to approve MailCraft first: what to do next. */
     data class Approval(val email: String, val link: String?, val copied: Boolean = false, val keep: KeepChoice = KeepChoice()) : AddAccountState
+
+    /** An other mail account (IMAP and SMTP): its address, then its servers and password. */
+    data class Imap(val form: ImapForm, val step: ImapStep = ImapStep.Address) : AddAccountState
 
     /** An account is in: the screen closes. */
     data class Done(val account: ULong) : AddAccountState
@@ -364,6 +388,10 @@ internal data class AccountsUi(
     val saveFailed: Boolean = false,
     /** A sign-in was lost to the system closing the app: the address it was for ("" if unknown). */
     val interrupted: String? = null,
+    /** IMAP accounts whose server turned their password down: it is to be typed again. */
+    val passwordNeeded: Set<ULong> = emptySet(),
+    /** The password being typed again for an IMAP account, when the question is open. */
+    val passwordAgain: PasswordAgain? = null,
 )
 
 /** What the account screens ask of the app: one entry for each thing the owner can do there. */
@@ -394,4 +422,19 @@ internal class AccountActions(
     val onDismissInterrupted: () -> Unit = {},
     /** Tries the failed save of the mailbox again now. */
     val onRetrySave: () -> Unit = {},
+    /** From the Microsoft form to an other mail account (IMAP), and back. */
+    val onOtherAccount: () -> Unit = {},
+    val onMicrosoftInstead: () -> Unit = {},
+    /** A field of the IMAP form changed. */
+    val onImap: ((ImapForm) -> ImapForm) -> Unit = {},
+    /** Connect on the IMAP form's address (looks up its servers), and on its details (adds the account). */
+    val onLookUp: () -> Unit = {},
+    val onConnectImap: () -> Unit = {},
+    /** From the IMAP details back to the address. */
+    val onBackToAddress: () -> Unit = {},
+    /** The password of an IMAP account, typed again. */
+    val onPasswordAsk: (AccountItem) -> Unit = {},
+    val onPasswordTyped: (String) -> Unit = {},
+    val onPasswordGive: () -> Unit = {},
+    val onPasswordCancel: () -> Unit = {},
 )
