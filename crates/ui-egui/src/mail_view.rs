@@ -17,6 +17,9 @@ use crate::theme::{Tokens, paint_clipped, regular, semibold};
 use crate::widgets::{OVERLAY_SCROLL_INSET, overlay_scroll_style, scroll_ink};
 use crate::{MailApp, icons};
 
+// A narrow window (a phone, a tablet's split screen): one pane at a time (fork-only, FORK.md).
+mod compact;
+pub use compact::{COMPACT_WIDTH, allow_compact, is_compact};
 mod server_rows;
 
 /// What a drag out of the message list carries: the messages to file in the folder they are
@@ -112,6 +115,9 @@ fn drag_ghost(ui: &Ui) {
 pub fn show(app: &mut MailApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     drag_ghost(ui);
+    if compact::show(app, ui) {
+        return;
+    }
     if app.session.view.folder_pane {
         crate::nav::folder_pane(app, ui);
     } else {
@@ -1534,6 +1540,8 @@ mod forward_attachment_tests;
 mod from_sender_menu_tests;
 #[cfg(test)]
 mod hidden_selection_tests;
+#[cfg(test)]
+mod compact_tests;
 #[cfg(test)]
 mod list_height_tests;
 #[cfg(test)]
