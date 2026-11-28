@@ -1,12 +1,15 @@
 // SPDX-FileCopyrightText: MailCraft contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // The desktop program on Android (fork-only; FORK.md). The APK holds the Rust library that
-// `apps/mailcraft` builds as its `mailcraft_android` example with `--features android`, loaded by
-// the system's NativeActivity, and rustls-platform-verifier's Kotlin half; nothing else.
+// `apps/mailcraft` builds as its `mailcraft_android` example with `--features android`, shown by a
+// GameActivity (androidx.games, the version android-activity 0.6 is written for), a little Kotlin
+// of its own (the file picker's answers, notifications, the keep-alive service), and
+// rustls-platform-verifier's Kotlin half.
 import org.gradle.api.tasks.Copy
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
 }
 
 val repoRoot: File = rootProject.projectDir.resolve("../..").canonicalFile
@@ -43,9 +46,15 @@ android {
 
     buildTypes {
         release {
-            // The verifier's Kotlin half is called from Rust by name: nothing is shrunk away.
+            // The verifier's Kotlin half, GameActivity and Platform are called from Rust by name:
+            // nothing is shrunk away.
             isMinifyEnabled = false
         }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     sourceSets {
@@ -64,15 +73,29 @@ android {
     }
 }
 
-dependencies {
-    implementation(libs.platform.verifier)
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
 
-// ---- The launcher icon: upstream's own vector layers (ATTRIBUTION.md), copied at build time ----
+dependencies {
+    implementation(libs.platform.verifier)
+    // The Java half of GameActivity: the version android-activity 0.6.1's native half is built for.
+    implementation("androidx.games:games-activity:4.4.0")
+    // GameActivity's base, and FileProvider (androidx.core) for opening an attachment in another app.
+    implementation(libs.androidx.appcompat)
+}
+
+// ---- The launcher and notification icons: upstream's own vectors (ATTRIBUTION.md), copied at build time ----
 
 val copyIcon by tasks.registering(Copy::class) {
     from(upstreamApp.resolve("src/main/res")) {
-        include("mipmap-anydpi/ic_launcher.xml", "drawable/ic_launcher_background.xml", "drawable/ic_launcher_foreground.xml", "drawable/ic_launcher_monochrome.xml")
+        include(
+            "mipmap-anydpi/ic_launcher.xml",
+            "drawable/ic_launcher_background.xml",
+            "drawable/ic_launcher_foreground.xml",
+            "drawable/ic_launcher_monochrome.xml",
+            "drawable/ic_notification.xml",
+        )
     }
     into(iconRes)
 }

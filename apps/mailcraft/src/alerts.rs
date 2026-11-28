@@ -46,6 +46,11 @@ pub fn host(ctx: egui::Context) -> Option<Box<dyn AlertHost>> {
         let _ = ctx;
         Some(Box::new(apple::Notifications::new()))
     }
+    // Android (fork-only, FORK.md): the system's notifications, through the app's Kotlin.
+    #[cfg(target_os = "android")]
+    {
+        crate::android::alerts::host(ctx)
+    }
     #[cfg(not(any(
         target_os = "linux",
         target_os = "freebsd",
@@ -53,7 +58,8 @@ pub fn host(ctx: egui::Context) -> Option<Box<dyn AlertHost>> {
         target_os = "netbsd",
         target_os = "dragonfly",
         target_os = "windows",
-        target_os = "macos"
+        target_os = "macos",
+        target_os = "android"
     )))]
     {
         let _ = ctx;
@@ -63,13 +69,13 @@ pub fn host(ctx: egui::Context) -> Option<Box<dyn AlertHost>> {
 
 /// Where clicks come back to the window: the alert's key, and the window is woken.
 #[derive(Clone)]
-#[cfg_attr(target_os = "macos", allow(dead_code))]
+#[cfg_attr(any(target_os = "macos", target_os = "android"), allow(dead_code))]
 struct Clicks {
     tx: Sender<u64>,
     ctx: egui::Context,
 }
 
-#[cfg_attr(target_os = "macos", allow(dead_code))]
+#[cfg_attr(any(target_os = "macos", target_os = "android"), allow(dead_code))]
 impl Clicks {
     fn new(ctx: egui::Context) -> (Clicks, Receiver<u64>) {
         let (tx, rx) = std::sync::mpsc::channel();
@@ -83,7 +89,7 @@ impl Clicks {
 }
 
 /// Clicks waiting for the window, at most a few at a time.
-#[cfg_attr(target_os = "macos", allow(dead_code))]
+#[cfg_attr(any(target_os = "macos", target_os = "android"), allow(dead_code))]
 fn drain(rx: &Receiver<u64>) -> Vec<u64> {
     rx.try_iter().take(20).collect()
 }

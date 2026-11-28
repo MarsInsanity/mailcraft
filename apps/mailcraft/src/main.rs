@@ -202,6 +202,10 @@ impl eframe::App for App {
             bar.pump(&mut self.0, ctx);
         }
         self.0.logic(ctx);
+        // Reminders still to come, handed to the system's alarms for when the window is put away
+        // (fork-only, FORK.md).
+        #[cfg(target_os = "android")]
+        android::reminders::follow(&self.0);
         // Another mailbox file opened in the window (or File › New): the lock follows it (#517).
         if let Some(guard) = &self.4
             && !self.0.is_opening()
@@ -692,7 +696,14 @@ fn run_window(options: eframe::NativeOptions, creator: eframe::AppCreator<'_>, c
             Err(eframe::Error::AppCreation("the window couldn't be started (see the log)".into()))
         }
     }
-    #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
+    // Android (fork-only, FORK.md): its own loop, which holds the window's events back until the
+    // window exists (`android::run_window`).
+    #[cfg(target_os = "android")]
+    {
+        let _ = close_to_tray;
+        android::run_window(options, creator)
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "freebsd", target_os = "android")))]
     {
         let _ = close_to_tray;
         eframe::run_native("MailCraft", options, creator)
@@ -1746,6 +1757,9 @@ fn main() -> eframe::Result {
                 // A run that keeps its mailbox and its settings keeps downloaded pictures too.
                 let kept_pictures = if kept && !sample && prefs_enabled() { keep_pictures() } else { None };
                 let mut services = services(file_dialog, ctx.clone(), kept_pictures, host_updates.as_ref());
+                // Android: new mail told of while the window is in the background (FORK.md).
+                #[cfg(target_os = "android")]
+                android::background::adapt(&mut services);
                 services.window_identity =
                     Some(mailcraft_ui_egui::windows::WindowIdentity { icon: app_icon().map(std::sync::Arc::new), app_id: Some(APP_ID.into()) });
                 // Under Wayland the clipboard goes through the window's own connection (#1217).

@@ -209,17 +209,16 @@ arboard = { version = "3.7", default-features = false, features = ["image-data"]
 
 # `clipboard`: since 0.37 eframe has copy and paste behind a feature of its own (on by default, and
 # we turn the defaults off); without it nothing is copied, on any platform. On Android (fork-only)
-# eframe has accesskit only with GameActivity, whose keyboard text winit drops; NativeActivity's
-# keyboard arrives as keys, so Android builds without it.
+# there is no Wayland or X11 to name.
 [target.'cfg(not(target_os = "android"))'.dependencies.eframe]
 workspace = true
 features = ["default_fonts", "wgpu", "accesskit", "wayland", "x11", "clipboard"]
 
 [target.'cfg(target_os = "android")'.dependencies.eframe]
 workspace = true
-features = ["default_fonts", "wgpu", "clipboard"]
+features = ["default_fonts", "wgpu", "accesskit", "clipboard"]
 
-# Android (fork-only, FORK.md): the same program, as the library the system's NativeActivity loads
+# Android (fork-only, FORK.md): the same program, as the library Android's GameActivity loads
 # (`src/android/`). The system's own services are reached through JNI with safe calls; the TLS
 # verifier is set up with the app's Context before the first connection. Both already in the tree
 # (android-activity's and mailcraft-net's); `android_main` is exported by `mailcraft-android-entry`.
@@ -229,8 +228,9 @@ rustls-platform-verifier = "0.7.1"
 mailcraft-android-entry = { path = "../../crates/android-entry" }
 
 [features]
-# The Android build: winit's NativeActivity backend (`--features android`, for the library below).
-android = ["eframe/android-native-activity", "winit/android-native-activity"]
+# The Android build: winit's GameActivity backend (`--features android`, for the library below): the
+# keyboard's text and accessibility (eframe's accesskit on Android needs GameActivity).
+android = ["eframe/android-game-activity", "winit/android-game-activity"]
 
 # The program as a shared library for Android (`android_main`, `src/android/`): the same source as
 # the desktop binary, built only with `--features android` (`apps/mailcraft-tablet`).

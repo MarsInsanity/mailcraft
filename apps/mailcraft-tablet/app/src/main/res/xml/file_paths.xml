@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: MailCraft contributors
+  SPDX-License-Identifier: MIT OR Apache-2.0
+
+  The only folder another app is ever given a file from (fork-only, FORK.md): the attachments the
+  owner asked to open, where the desktop program writes them ($XDG_CACHE_HOME/MailCraft/Attachments,
+  inside the app's files folder on Android), each in a folder of its own, cleared as on a computer.
+-->
+<paths>
+    <files-path name="attachments" path="cache/MailCraft/Attachments/" />
+</paths>

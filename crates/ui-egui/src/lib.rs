@@ -186,6 +186,10 @@ mod left_out_tests;
 mod list_keys_tests;
 #[cfg(test)]
 mod list_rearrange_tests;
+// The on-screen keyboard's text as a field's events, for the Android build (fork-only, FORK.md).
+pub mod keyboard_text;
+#[cfg(test)]
+mod keyboard_text_tests;
 pub mod mail_view;
 mod meeting_dialogs;
 pub mod menubar;

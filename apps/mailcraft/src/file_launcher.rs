@@ -257,7 +257,11 @@ fn kinds_for(name: &str, sandboxed: bool) -> std::io::Result<&'static [&'static 
 /// and the BSDs only when the desktop takes it for a kind of its name ([`open_typed`]); a file
 /// it takes for another kind is refused with `InvalidData`, and with no program to say what kind
 /// it is, `Unsupported`; inside Flatpak a kind it can't make sure of, [`sandbox_refused`].
+#[cfg_attr(target_os = "android", allow(unreachable_code))]
 pub(crate) fn open_detached(path: &Path) -> std::io::Result<()> {
+    // Android (fork-only, FORK.md): the apps that open its kind, through the FileProvider.
+    #[cfg(target_os = "android")]
+    return crate::android::open_file(path);
     if Opener::this_platform() != Opener::XdgOpen {
         return start_detached(Target::File, path);
     }

@@ -37,6 +37,8 @@ fn has_unread(session: &mut mailcraft_engine::Session) -> bool {
 
 /// Both backends use the same artwork. Generate the badge once, never on each frame,
 /// and composite it into the icon so desktops cannot place it in a different corner.
+// Android has no tray (fork-only, FORK.md).
+#[cfg_attr(target_os = "android", allow(dead_code))]
 fn icons() -> Option<[egui::IconData; 2]> {
     let plain = crate::app_icon()?;
     let mut badged = plain.clone();
@@ -131,6 +133,8 @@ struct Signals {
 }
 
 impl Signals {
+    // Android has no tray to send from (fork-only, FORK.md).
+    #[cfg_attr(target_os = "android", allow(dead_code))]
     fn send(&self, action: u8) {
         self.pending.fetch_or(action, Ordering::Relaxed);
         self.ctx.request_repaint();
