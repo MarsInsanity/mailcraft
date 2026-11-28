@@ -4,7 +4,10 @@ name: "Fork: Android builds"
 # name upstream doesn't use, so merging upstream into this fork never conflicts with it. See FORK.md.
 #
 # Every push to main that changes what goes into the Android app builds a signed APK and publishes
-# it as a GitHub release, the newest marked Latest, for Obtainium to pick up. Each build's version
+# it as a GitHub release, the newest marked Latest, for Obtainium to pick up. The app is the desktop
+# program itself (apps/mailcraft and crates/ui-egui, built for Android with `--features android`
+# and packaged by apps/mailcraft-tablet), not upstream's own phone app (apps/mailcraft-android,
+# whose Gradle wrapper, versions and icon it borrows). Each build's version
 # is upstream's version plus the commit count of main (`0.12.0-b4321`): the release tag, the APK's
 # versionName and its versionCode (4321) all come from it, so every build is newer than the last
 # and a re-run of the same commit is the same version (and is skipped if already released).
@@ -30,29 +33,36 @@ on:
   push:
     branches: [main]
     paths:
-      - "apps/mailcraft-android/**"
+      - "apps/mailcraft/**"
+      - "apps/mailcraft-tablet/**"
       - "crates/**"
       - "Cargo.toml"
       - "Cargo.lock"
       - ".cargo/**"
       - "packaging/env.sh"
+      # What the APK borrows from upstream's phone app: the Gradle wrapper, the versions, the
+      # SDK pieces and the launcher icon.
+      - "apps/mailcraft-android/gradlew"
+      - "apps/mailcraft-android/gradle/**"
+      - "apps/mailcraft-android/app/build.gradle.kts"
+      - "apps/mailcraft-android/app/src/main/res/**"
       - ".github/workflows/android.yml"
       - ".github/workflows/fork-android-builds.yml"
       # Nothing of these reaches the APK.
-      - "!crates/ui-egui/**"
       - "!crates/mcp/**"
-      - "!crates/control-key/**"
+      - "!crates/mobile/**"
       - "!crates/**/tests.rs"
       - "!crates/**/*_tests.rs"
       - "!crates/**/tests/**"
       - "!crates/**/benches/**"
-      - "!apps/mailcraft-android/app/src/test/**"
-      - "!apps/mailcraft-android/app/src/androidTest/**"
+      - "!crates/**/examples/**"
+      - "!apps/mailcraft/src/**/*_tests.rs"
       - "!**/*.md"
   pull_request:
     branches: [main]
     paths:
-      - "apps/mailcraft-android/**"
+      - "apps/mailcraft/**"
+      - "apps/mailcraft-tablet/**"
       - "crates/**"
       - "Cargo.toml"
       - "Cargo.lock"
@@ -157,7 +167,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master (no releases; pinned by hash) # zizmor: ignore[ref-version-mismatch]
         with:
           toolchain: ${{ needs.plan.outputs.rust }}
-          targets: aarch64-linux-android,x86_64-linux-android
+          targets: aarch64-linux-android
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: fork-android
@@ -169,7 +179,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: fork-gradle-${{ runner.os }}-${{ hashFiles('apps/mailcraft-android/**/*.gradle.kts', 'apps/mailcraft-android/gradle/libs.versions.toml', 'apps/mailcraft-android/gradle/wrapper/gradle-wrapper.properties', 'apps/mailcraft-android/gradle.properties') }}
+          key: fork-gradle-${{ runner.os }}-${{ hashFiles('apps/mailcraft-tablet/**/*.gradle.kts', 'apps/mailcraft-android/gradle/libs.versions.toml', 'apps/mailcraft-android/gradle/wrapper/gradle-wrapper.properties', 'apps/mailcraft-tablet/gradle.properties') }}
           restore-keys: fork-gradle-${{ runner.os }}-
       - name: Android SDK pieces the app is built with
         env:
@@ -192,11 +202,11 @@ jobs:
           CODE: ${{ needs.plan.outputs.code }}
         run: |
           set -euo pipefail
-          export JAVA_HOME="$JAVA_HOME_21_X64"  # as upstream's android.yml: Gradle on 21, the app targets 17
-          cd apps/mailcraft-android
+          export JAVA_HOME="$JAVA_HOME_21_X64"  # as upstream's android.yml: Gradle on 21
+          # The desktop program's APK (apps/mailcraft-tablet), with upstream's own Gradle wrapper.
           build() {
-            ./gradlew --console=plain --no-daemon -PversionName="$VERSION" -PversionCode="$CODE" :app:assembleRelease 2>&1 \
-              | tee "$RUNNER_TEMP/gradle.log"
+            apps/mailcraft-android/gradlew --console=plain --no-daemon -p apps/mailcraft-tablet \
+              -PversionName="$VERSION" -PversionCode="$CODE" :app:assembleRelease 2>&1 | tee "$RUNNER_TEMP/gradle.log"
           }
           # One more try when Gradle could not download a plugin or dependency (a repository
           # hiccup), as upstream's CI does; any other failure fails at once.
@@ -214,7 +224,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p handoff
-          cp apps/mailcraft-android/app/build/outputs/apk/release/app-release-unsigned.apk \
+          cp apps/mailcraft-tablet/app/build/outputs/apk/release/app-release-unsigned.apk \
             "handoff/mailcraft-android-$VERSION-unsigned.apk"
           echo "digest=$(bash packaging/ci/handoff.sh seal handoff fork-android-unsigned)" >>"$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -311,15 +321,15 @@ jobs:
           prev="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName \
             --jq '.[].tagName' | grep -E -- '-b[0-9]+$' | head -n 1 || true)"
           {
-            echo "MailCraft for Android, built from \`$GITHUB_SHA\` of this fork's main (upstream: UCSLabs/mailcraft)."
+            echo "MailCraft, the desktop program, for Android tablets (and phone-sized windows), built from \`$GITHUB_SHA\` of this fork's main (upstream: UCSLabs/mailcraft)."
             echo
             echo "Signing certificate SHA-256: \`$CERT\`"
             echo
             if [ -n "$prev" ] && git rev-parse -q --verify "refs/tags/$prev" >/dev/null; then
-              echo "### Changes to the Android app and its core since $prev"
+              echo "### Changes to the program since $prev"
               echo
               git log --no-merges --format='- %s (%h)' "$prev..$GITHUB_SHA" -- \
-                apps/mailcraft-android crates/mobile crates/host >"$RUNNER_TEMP/changes.txt"
+                apps/mailcraft crates/ui-egui crates/engine crates/net crates/host apps/mailcraft-tablet >"$RUNNER_TEMP/changes.txt"
               head -n 60 "$RUNNER_TEMP/changes.txt"
               echo
               echo "All changes: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$prev...$GITHUB_SHA"
