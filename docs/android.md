@@ -35,6 +35,25 @@ are still in line stay there. A pull in a shared mailbox's folder brings the acc
 to. A background run that comes while a pull runs adds the other accounts to the round, so it
 brings all of them as before.
 
+## IMAP accounts
+
+Add Account offers an other mail account beside Microsoft's sign-in: IMAP and SMTP with a password
+or an app password (Gmail, iCloud, Yahoo and others want an app password; Gmail needs no OAuth
+client this way). Connect looks the servers up as the desktop does (`Core.look_up_servers`: a
+provider known by the domain sends nothing, any other domain sends only the domain), the owner
+checks them, and `Core.add_imap_account` signs in to both servers before anything is kept. Only TLS
+and STARTTLS are offered; the password goes to Send/Receive and, sealed, to the credential store.
+The account is then run by the shared Send/Receive (`mailcraft-host`, `SendReceive::with_imap`)
+with the same limits as a Microsoft account's: the window, the storage cap, and messages whole only
+up to Download messages in full (a larger one is fetched whole when it is opened). An account that
+signs in on Google's page isn't run on the phone: the fork's builds have no Google client id.
+
+Their tests run the real IMAP and SMTP code against the fake servers of `crates/net/src/fake.rs` on
+loopback (the `fake-servers` feature of `mailcraft-net`, a dev-dependency only), never a real
+mailbox: `cargo test -p mailcraft-host sync_imap`, `cargo test -p mailcraft-mobile imap`, and on the
+app's side `ImapAccountsTest` and the screenshots of `ImapAccountScreenshotTest` (Pixel 5) and
+`TabletImapAccountScreenshotTest` (Nexus 10), light and dark.
+
 ## End to end
 
 One instrumented test (`app/src/androidTest/.../EndToEndTest.kt`) runs the whole app on an

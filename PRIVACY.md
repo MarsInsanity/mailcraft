@@ -258,7 +258,16 @@ not in a release yet are marked "when the app is released".
   the phone's page doesn't ask to change your To Do lists or your mailbox settings: the phone apps
   don't keep your tasks, rules, automatic replies or categories in step. The phone
   apps do not use your phone's own calendar or contacts and ask for no permission to them.
-- **Secrets.** A sign-in token is sealed with a key held in the Android Keystore (on iPhone,
+- **Other mail accounts (IMAP).** An account at another provider (Gmail with an app password,
+  iCloud, Yahoo, Fastmail, your own domain's mail) signs in with its password or an app password,
+  which you type in the app. When you press Connect on an address at a domain the app doesn't
+  know, its servers are looked up as on the desktop (the domain alone goes out, as the table above
+  says); you see the servers before anything else is sent, and a server outside your address's
+  own domain is named and gets your password only if you say so. The password goes only to that
+  account's own mail servers, over TLS or STARTTLS (a server asked for STARTTLS that doesn't offer
+  it is an error, never a plain connection), and it is checked with them before the account is
+  added. Google's own sign-in page is not offered on the phone.
+- **Secrets.** A sign-in token, or an IMAP account's password, is sealed with a key held in the Android Keystore (on iPhone,
   when that app is released, the Keychain), which the system keeps outside the app's own files, and the
   sealed file sits in the app's own folder that is left out of backups. Nothing secret goes into
   the mailbox file, the settings, a log, a link or a command. Access tokens are never stored.
@@ -285,8 +294,10 @@ not in a release yet are marked "when the app is released".
 - **Background checks, when the app is released.** Android runs a check about every 15 minutes
   (WorkManager) when there is a network, and iPhone, when that app is released, whenever the
   system grants one (BGAppRefreshTask); the app also checks when you open it and when you pull the list down. A check
-  sends what waits in the Outbox and asks your own provider (Microsoft) for the headers of each
-  account's Inbox and for its calendar: the days around today, and about every quarter of an hour
+  sends what waits in the Outbox (an IMAP account's through its own SMTP server) and asks your own
+  provider for the headers of each account's Inbox (an IMAP account's server for the mail within
+  how long you keep mail offline, each message whole up to the size you chose, 1 MB unless you
+  change it, and the header alone of a larger one), and a Microsoft account's for its calendar: the days around today, and about every quarter of an hour
   a month back and a year ahead with your contacts, your categories and your working hours, all
   read with the sign-in the account already has, and any change you made to the calendar on the
   phone goes up first. Your To Do lists and tasks are read and changed only after you allowed it
@@ -300,7 +311,8 @@ not in a release yet are marked "when the app is released".
   and runs no foreground service, and exact alarms are used for reminders only, never to check
   mail.
 - **Opening a message, its attachments and a search.** A message whose body isn't on the phone
-  yet is fetched whole from your own provider (Microsoft) when you open it, on any connection,
+  yet is fetched whole from your own provider (Microsoft, or an IMAP account's server, which is
+  asked so that nothing is marked as read) when you open it, on any connection,
   attachments and all, and so is one whose attachment you open; the bodies the phone fetches by
   itself, between checks, are those of recent mail up to the size you chose (1 MB unless you
   change it), only on a connection that is not metered (when the phone can't tell, it counts as metered) and not while Data Saver is on. Search on
