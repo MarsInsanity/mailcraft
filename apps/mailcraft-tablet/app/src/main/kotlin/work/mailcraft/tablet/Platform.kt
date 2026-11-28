@@ -18,6 +18,7 @@ import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.text.format.DateUtils
+import android.util.Log
 import android.view.ViewGroup
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
@@ -54,6 +55,9 @@ object Platform {
 
     /** The intent extra a notification's touch carries: the window's number for the alert. */
     private const val ALERT = "work.mailcraft.tablet.alert"
+
+    /** The system log's tag for what is said here (never anything of the owner's). */
+    private const val TAG = "MailCraft"
 
     // Reminders' alarms: their request codes, how many are set (kept across runs, to take back
     // those no longer wanted), their notifications' numbers (above new mail's), and their extras.
@@ -460,6 +464,7 @@ object Platform {
             }
         }
         kept.edit().putInt(SCHEDULED, n).apply()
+        Log.i(TAG, "reminders: $n set (exact: $exact), ${maxOf(0, before - n)} taken back")
     }
 
     /** The alarm of `slot`: made (or updated) with `fill`'s extras, or only looked for without one. */

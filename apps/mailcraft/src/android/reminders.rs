@@ -74,6 +74,10 @@ pub fn follow(app: &MailApp) {
         *handed = Some(Handed { looked: Instant::now(), alarms: Vec::new() });
         return;
     }
+    if !same {
+        // (How many, never what: the titles are the owner's.)
+        log::info!("{} reminders handed to the system's alarms", alarms.len());
+    }
     *handed = Some(Handed { looked: Instant::now(), alarms });
 }
 
