@@ -39,46 +39,55 @@ struct Alarm {
     place: String,
 }
 
-/// When what is to come was last worked out, and what was handed to the system then.
+/// When what is to come was last worked out (and for which state of the mailbox), and what was
+/// handed to the system then.
 struct Handed {
     looked: Instant,
+    rev: u64,
     alarms: Vec<Alarm>,
 }
 
+/// How much sooner than its time an event's reminder is due in the window: it is due once fewer
+/// than its minutes plus one are left (whole minutes, rounded down), so the alarm goes off then
+/// too, and a reminder the window raised just before it was put away isn't raised a second time.
+const WINDOW_EARLY: i64 = 59;
+
 static HANDED: Mutex<Option<Handed>> = Mutex::new(None);
 
-/// Called with each frame of the window: every [`EVERY`], the reminders still to come are worked
-/// out, and handed to the system when they aren't what it has.
+/// Called with each frame of the window: when the mailbox changed, and every [`EVERY`] besides,
+/// the reminders still to come are worked out, and handed to the system when they aren't what it
+/// has.
 pub fn follow(app: &MailApp) {
     let Ok(mut handed) = HANDED.lock() else { return };
-    if handed.as_ref().is_some_and(|h| h.looked.elapsed() < EVERY) {
+    let rev = app.session.rev();
+    if handed.as_ref().is_some_and(|h| h.rev == rev && h.looked.elapsed() < EVERY) {
         return;
     }
     let now = app.session.now();
     let alarms: Vec<Alarm> = upcoming_reminders(&app.session, now, MOST)
         .into_iter()
-        // One due already is the window's to show (it is showing it, or will when it opens).
-        .filter(|u| u.at > now)
-        .map(|u| {
-            let (kind, place) = match &u.what {
-                UpcomingFor::Event { all_day, location, .. } => (i32::from(*all_day), shown(location)),
-                UpcomingFor::Task { .. } => (2, String::new()),
+        .filter_map(|u| {
+            let (kind, place, early) = match &u.what {
+                UpcomingFor::Event { all_day, location, .. } => (i32::from(*all_day), shown(location), WINDOW_EARLY),
+                UpcomingFor::Task { .. } => (2, String::new(), 0),
             };
-            Alarm { at: u.at.saturating_mul(1000), starts: u.starts.saturating_mul(1000), kind, title: shown(&u.title), place }
+            let at = u.at.saturating_sub(early);
+            // One due already is the window's to show (it is showing it, or will when it opens).
+            (at > now).then(|| Alarm { at: at.saturating_mul(1000), starts: u.starts.saturating_mul(1000), kind, title: shown(&u.title), place })
         })
         .collect();
     let same = handed.as_ref().is_some_and(|h| h.alarms == alarms);
     if !same && let Err(e) = with_env(|env| schedule(env, &alarms)) {
         log::warn!("reminders won't be raised while MailCraft is in the background: {e}");
         // (Tried again at the next look.)
-        *handed = Some(Handed { looked: Instant::now(), alarms: Vec::new() });
+        *handed = Some(Handed { looked: Instant::now(), rev, alarms: Vec::new() });
         return;
     }
     if !same {
         // (How many, never what: the titles are the owner's.)
         log::info!("{} reminders handed to the system's alarms", alarms.len());
     }
-    *handed = Some(Handed { looked: Instant::now(), alarms });
+    *handed = Some(Handed { looked: Instant::now(), rev, alarms });
 }
 
 /// A title or a place as a notification shows it: one line, nothing that shows nothing, not too
