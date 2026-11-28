@@ -216,7 +216,7 @@ pub(crate) struct Fetching {
     search_kept: usize,
     ticket: u64,
     /// The last message that couldn't come, and why (what `open` says when it ends at once).
-    last_failure: Option<(Id, FetchFailure)>,
+    pub(crate) last_failure: Option<(Id, FetchFailure)>,
     /// `shutdown` has called everything off: nothing waits for a job after that.
     closed: bool,
 }
@@ -300,6 +300,10 @@ impl SyncHost {
         let m = session.mailbox.message(message).ok_or_else(|| CoreError::BadRequest { reason: "there is no such message".to_string() })?;
         let (account, whole, on_server) = (m.account, !m.unfetched, m.server.is_some());
         session.sel.messages = vec![message];
+        // An IMAP account's message comes whole its own way (`imap_open`).
+        if session.mailbox.account(account).is_some_and(|a| a.kind == AccountKind::Imap && crate::sync::phone_runs(a)) {
+            return self.open_imap(session, message);
+        }
         if whole || !on_server {
             return Ok(OpenState::Here);
         }
@@ -422,7 +426,7 @@ impl SyncHost {
     }
 
     /// `message` came whole: the app hears so, and so does whoever waits for it.
-    fn fetched(&self, inner: &mut Inner, message: Id) {
+    pub(crate) fn fetched(&self, inner: &mut Inner, message: Id) {
         self.sink.push(Event::MessageFetched { message });
         inner.fetch.waiters.retain(|(m, w)| {
             if *m == message {
@@ -432,7 +436,7 @@ impl SyncHost {
         });
     }
 
-    fn failed(&self, inner: &mut Inner, message: Id, reason: FetchFailure) {
+    pub(crate) fn failed(&self, inner: &mut Inner, message: Id, reason: FetchFailure) {
         inner.fetch.last_failure = Some((message, reason));
         self.sink.push(Event::FetchFailed { message, reason });
         inner.fetch.waiters.retain(|(m, w)| {
@@ -454,6 +458,8 @@ impl SyncHost {
     }
 
     pub(crate) fn cancel_locked(&self, inner: &mut Inner, account: Option<Id>) {
+        // (An IMAP account's opens are called off alike.)
+        self.cancel_imap_opens(inner, account);
         let of = |a: Id| account.is_none_or(|x| x == a);
         let gone: Vec<Id> = inner.fetch.running.keys().copied().filter(|a| of(*a)).collect();
         for a in gone {
@@ -591,7 +597,7 @@ impl SyncHost {
     }
 
     /// Nothing to sign in with: the app is told the account has to be signed in again.
-    fn no_sign_in(&self, inner: &mut Inner, account: Id) {
+    pub(crate) fn no_sign_in(&self, inner: &mut Inner, account: Id) {
         if inner.needs_sign_in.insert(account) {
             self.sink.push(Event::SignInNeeded { account });
         }

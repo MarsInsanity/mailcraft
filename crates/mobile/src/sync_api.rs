@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What the apps call to send and receive mail and to sign an account in.
 //!
-//! Microsoft (Graph) accounts only for now: another kind of account says so, in words
-//! ([`SyncStatus::unsupported`], the answer of `sync_now`), and is never run, never silently
-//! skipped and never a crash.
+//! Microsoft (Graph) accounts, and IMAP accounts that sign in with a password (`imap.rs`):
+//! another kind of account says so, in words ([`SyncStatus::unsupported`], the answer of
+//! `sync_now`), and is never run, never silently skipped and never a crash.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -28,7 +28,7 @@ const MOST_BUDGET_MS: u64 = 10 * 60 * 1000;
 #[uniffi::export]
 impl Core {
     /// Send and receive now, the owner having asked: starts a round of the accounts that are kept
-    /// in step through Microsoft Graph, and returns at once. Progress, new mail, a sign-in that has
+    /// in step through Microsoft Graph and of the IMAP accounts, and returns at once. Progress, new mail, a sign-in that has
     /// to be redone and the end of the round come as events. `started` is false, with the reason
     /// for the owner, while Work Offline is on, with no network, with no account, or with only
     /// accounts of a kind that isn't sent and received here yet.
@@ -217,6 +217,10 @@ impl Core {
                 let Some(a) = session.mailbox.account(account) else {
                     return Err(fail(lang, words("That account is gone.")));
                 };
+                // (An IMAP account signs in with its password: `give_password`.)
+                if a.kind == AccountKind::Imap && !a.is_shared() && a.oauth.is_none() {
+                    return Err(fail(lang, words("This account signs in with its password. Type it again.")));
+                }
                 if a.kind != AccountKind::Microsoft || a.is_shared() {
                     return Err(fail(lang, words("Only a Microsoft account signs in on the phone for now.")));
                 }

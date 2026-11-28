@@ -46,5 +46,7 @@ e2e = ["mailcraft-net/stand-in"]
 
 [dev-dependencies]
 mailcraft-engine = { workspace = true, features = ["test-support"] }
+# The fake IMAP and SMTP servers on loopback, for the IMAP accounts' tests.
+mailcraft-net = { workspace = true, features = ["fake-servers"] }
 mailcraft-charset = { workspace = true }
 

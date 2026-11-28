@@ -35,6 +35,8 @@ mod error;
 mod events;
 mod fetch;
 mod fetch_api;
+mod imap;
+mod imap_open;
 mod jobs;
 mod keep;
 mod limits;
@@ -73,6 +75,8 @@ mod fetch_review_tests;
 mod fetch_tests;
 #[cfg(test)]
 mod host_failure_tests;
+#[cfg(test)]
+mod imap_tests;
 #[cfg(test)]
 mod inline_pictures_tests;
 #[cfg(test)]
@@ -130,6 +134,7 @@ pub use core::Core;
 pub use error::{CoreError, HostError};
 pub use events::{Event, EventSink, StorageNotice};
 pub use fetch::{FetchFailure, OpenState, ServerSearchAnswer};
+pub use imap::{ImapOutcome, ImapSettings, MailServer, ServerLookup, ServerSecurity, ServersFrom};
 pub use limits::{DeviceStorage, DownloadSettings, KeepWindow};
 pub use platform::{NetworkKind, NotificationRecord, NotificationTopic, NotifiedMessage, Platform, RedirectKind, SecretStore, TroubleKind};
 pub use records::*;

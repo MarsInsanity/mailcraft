@@ -230,6 +230,8 @@ pub(crate) struct Inner {
     pub(crate) trim: crate::limits::Trimming,
     /// Messages fetched whole, searches on the server (MB3.17).
     pub(crate) fetch: crate::fetch::Fetching,
+    /// IMAP messages opened whole (`imap_open`).
+    pub(crate) imap_open: crate::imap_open::ImapOpening,
     /// How many rounds have ended: the round under way is known by the count before it ends.
     finished_rounds: u64,
     /// The calendar's and the to-dos' jobs (MB3.18).
@@ -273,7 +275,13 @@ fn mail_pending(session: &Session, running: Option<u64>, account: u64) -> bool {
 fn pull_scope(session: &Session, only: Option<u64>) -> Option<u64> {
     let account = session.mailbox.account(only?)?;
     let own = session.mailbox.account(account.shared_of.unwrap_or(account.id))?;
-    (own.kind == AccountKind::Microsoft && !own.is_shared()).then_some(own.id)
+    phone_runs(own).then_some(own.id)
+}
+
+/// Whether the phone sends and receives account `a` itself: a Microsoft account of its own, or an
+/// IMAP account of its own that signs in with a password.
+pub(crate) fn phone_runs(a: &mailcraft_model::Account) -> bool {
+    !a.is_shared() && (a.kind == AccountKind::Microsoft || (a.kind == AccountKind::Imap && a.oauth.is_none()))
 }
 
 /// The device's log line for a pull to refresh whose mail is in: the time since the owner asked.
@@ -432,6 +440,31 @@ impl SyncHost {
         adopted
     }
 
+    /// The password the owner gave for IMAP account `account`, taken in: kept for the session, and
+    /// in the credential store when the owner lets sign-ins be remembered.
+    pub(crate) fn adopt_password(&self, session: &Session, account: u64, password: &str) -> Adopted {
+        let mut inner = self.lock();
+        let secrets = self.host.platform().secrets();
+        let ctx = self.context(session, secrets.as_deref());
+        let adopted = inner.sr.adopt_password(session, &ctx, account, password);
+        if adopted == Adopted::Kept {
+            inner.needs_sign_in.remove(&account);
+        }
+        self.note_keys(&mut inner);
+        drop(inner);
+        self.pacer.poke();
+        adopted
+    }
+
+    /// Forget IMAP account `a`'s password (the account as it was, removed or not), for the
+    /// session and in the credential store.
+    pub(crate) fn forget_password(&self, session: &Session, a: &mailcraft_model::Account) {
+        let mut inner = self.lock();
+        let secrets = self.host.platform().secrets();
+        let ctx = self.context(session, secrets.as_deref());
+        inner.sr.forget_password(&ctx, a);
+    }
+
     /// The refresh token a sign-in for a permission brought, taken in as the account's newest
     /// (only the refresh token: the access token it came with is not the mail's).
     pub(crate) fn adopt_refresh(&self, session: &Session, account: u64, tokens: &Tokens) -> Adopted {
@@ -562,6 +595,9 @@ impl SyncHost {
                     if fresh.len() < MOST_KEYS {
                         fresh.insert(secret_key("refresh", a));
                     }
+                    if a.kind == AccountKind::Imap && fresh.len() < MOST_KEYS {
+                        fresh.insert(secret_key("password", a));
+                    }
                 }
                 let kept = serde_json::to_string(&fresh.iter().collect::<Vec<_>>()).is_ok_and(|json| store.set(INDEX_KEY, &json).is_ok());
                 inner.index_pending = !kept;
@@ -576,6 +612,10 @@ impl SyncHost {
         names.extend(inner.unindexed.iter().cloned());
         for a in &session.mailbox.accounts {
             names.insert(secret_key("refresh", a));
+            // (An IMAP account's password, by its own name.)
+            if a.kind == AccountKind::Imap {
+                names.insert(secret_key("password", a));
+            }
         }
         inner.sr.forget();
         // Nor is anything the calendar's and the to-dos' jobs bring: their tokens are let go of with them.
@@ -864,6 +904,7 @@ impl SyncHost {
         // What the owner opened goes at once; the background between rounds, and at the end of a
         // background run's round.
         self.fetch_step(inner, session, !working && (!ending || inner.tail_fetch));
+        self.imap_open_step(inner, session);
         // The calendar and the to-dos: their answers are taken in at every wake (a run waits while
         // the calendar's job is at work for its account), and a job starts between rounds and at
         // the end of each, which waits for them.
@@ -1013,7 +1054,7 @@ impl SyncHost {
                     inner.run_mark = inner.idle_mark.take();
                 }
             }
-            Step::SignIn { account, .. } => {
+            Step::SignIn { account, .. } | Step::Password { account } => {
                 inner.needs_sign_in.insert(account);
                 self.sink.push(Event::SignInNeeded { account });
             }

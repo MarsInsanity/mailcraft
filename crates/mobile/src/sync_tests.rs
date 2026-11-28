@@ -559,10 +559,12 @@ fn junk_budgets_and_calls_never_panic() {
     assert!(matches!(block_on(core.sync_now()), Err(CoreError::Cancelled)));
 }
 
-/// A session with a Microsoft account and an IMAP one, rounds by the clock.
+/// A session with a Microsoft account and an IMAP one that signs in on Google's page (which the
+/// phone doesn't run: it has no Google sign-in of its own), rounds by the clock.
 fn mixed_session() -> Session {
     let mut s = session();
-    s.run("account.add", &json!({"email": "ada@example.org", "auth": "password", "incoming": {"host": "imap.example.org"}})).unwrap();
+    s.run("account.add", &json!({"email": "ada@example.org", "auth": "oauth2", "provider": "google", "incoming": {"host": "imap.gmail.com"}}))
+        .unwrap();
     s.prefs.sync_minutes = 5;
     s
 }

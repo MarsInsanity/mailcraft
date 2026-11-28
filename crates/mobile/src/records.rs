@@ -12,8 +12,10 @@ pub struct AccountRecord {
     pub name: String,
     pub email: String,
     pub display_name: String,
-    /// `microsoft`, `imap`, `local`, `jmap`, `exchange` or `other`. The phone app v1 shows
-    /// `microsoft` accounts only.
+    /// `microsoft`, `imap`, `local`, `jmap`, `exchange` or `other`. The phone app shows
+    /// `microsoft` and `imap` accounts: it sends and receives those that sign in on Microsoft's
+    /// page or with a password, and says of any other that it can't yet
+    /// ([`crate::SyncStatus::unsupported`]).
     pub kind: String,
 }
 

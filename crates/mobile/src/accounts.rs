@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: MailCraft contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Accounts and sign-in for the phone: Add Account (a Microsoft account), the permissions that
-//! are asked for by themselves, the message for an administrator, and Remove Account.
+//! Accounts and sign-in for the phone: Add Account (a Microsoft account; an IMAP account is
+//! `imap.rs`'s), the permissions that are asked for by themselves, the message for an
+//! administrator, and Remove Account (of either).
 //!
 //! The owner signs in on Microsoft's own page in the system browser; the page comes back to the
 //! app's custom scheme and the native side gives the address it was opened with to
@@ -478,9 +479,24 @@ impl Core {
     }
 
     /// Remove an account: its mail and what is kept for it on this phone (`account.remove`), and
-    /// its sign-in from the platform's credential store. Nothing on the server is touched. The
-    /// sign-in is removed only once the account is.
+    /// its sign-in (an IMAP account's password) from the platform's credential store. Nothing on
+    /// the server is touched. The sign-in is removed only once the account is.
     pub async fn remove_account(&self, account: u64) -> Result<(), CoreError> {
+        // An IMAP account the phone runs: its password goes with it.
+        let sync = self.sync.clone();
+        let imap =
+            self.call(move |s| Ok(s.mailbox.account(account).filter(|a| a.kind == AccountKind::Imap && crate::sync::phone_runs(a)).cloned())).await?;
+        if let Some(record) = imap {
+            return self
+                .call(move |s| {
+                    s.run("account.remove", &json!({"id": account})).map_err(CoreError::from)?;
+                    sync.cancel_fetches(Some(account));
+                    // (Once the account is gone: a removal that fails keeps its password with it.)
+                    sync.forget_password(s, &record);
+                    Ok(())
+                })
+                .await;
+        }
         let email = self.email_of(account).await?;
         // One job: the account goes and, when no other account has its address, so does its sign-in,
         // whatever becomes of the caller (a shutdown between two calls would leave the credential).

@@ -3,7 +3,7 @@
 //! What the phone keeps of a mailbox (MB3.16): a phone can't hold years of a work mailbox, so it
 //! keeps less than a computer does, and its owner can change how much.
 //!
-//! - **The phone's defaults.** A Microsoft account added on the phone keeps one month of mail in
+//! - **The phone's defaults.** A Microsoft or IMAP account added on the phone keeps one month of mail in
 //!   full ([`PHONE_KEEP`]), fetches a message whole in the background only up to 1 MB
 //!   ([`PHONE_DOWNLOAD`]; attachments come when opened), and its mail older than the month isn't
 //!   listed at all, not even its headers ([`mailcraft_model::Mailbox::listed_since`]).
@@ -30,7 +30,7 @@ pub(crate) fn settle(session: &mut Session, memory_budget: Option<u64>) -> bool 
     let storage = before.map_or(PHONE_STORAGE, |l| l.storage);
     session.mailbox.device_limits = Some(DeviceLimits { storage, ..DeviceLimits::phone(memory_budget) }.clamped());
     // Not an undo step: the mailbox was set up before the phone had defaults of its own.
-    let accounts: Vec<u64> = session.mailbox.accounts.iter().filter(|a| a.kind == AccountKind::Microsoft && !a.is_shared()).map(|a| a.id).collect();
+    let accounts: Vec<u64> = session.mailbox.accounts.iter().filter(|a| crate::sync::phone_runs(a)).map(|a| a.id).collect();
     for id in accounts {
         if let Ok(a) = session.mailbox.account_mut(id) {
             a.keep_offline = PHONE_KEEP;
@@ -190,10 +190,33 @@ impl Trimming {
     }
 }
 
-/// The Microsoft account `account` of the mailbox, not a shared mailbox (it follows its owner's).
+/// The account `account` of the mailbox that the phone runs (a Microsoft or an IMAP account), not
+/// a shared mailbox (it follows its owner's).
 fn own_account(session: &Session, account: u64) -> Result<(), crate::CoreError> {
-    let found = session.mailbox.accounts.iter().any(|a| a.id == account && a.kind == AccountKind::Microsoft && !a.is_shared());
+    let found = session.mailbox.accounts.iter().any(|a| a.id == account && crate::sync::phone_runs(a));
     if found { Ok(()) } else { Err(crate::CoreError::BadRequest { reason: "there is no such account".to_string() }) }
+}
+
+/// An IMAP account's window grew (it listed from `before` until now): its folders are read down
+/// again, so that the older mail the window covers now comes, what left the phone with the
+/// shorter window included. (A Microsoft account's folders are listed afresh by `account.edit`.)
+fn longer_imap_window(session: &mut Session, account: u64, before: Option<i64>) {
+    let imap = session.mailbox.account(account).is_some_and(|a| a.kind == AccountKind::Imap);
+    let now = session.mailbox.listed_since(account, session.now());
+    let longer = match (before, now) {
+        (Some(was), Some(is)) => is < was,
+        (Some(_), None) => true,
+        (None, _) => false,
+    };
+    if !imap || !longer {
+        return;
+    }
+    for f in session.mailbox.folders.iter_mut().filter(|f| f.account == account && !f.remote.is_empty()) {
+        // What isn't here below how far the folder was read is asked for again.
+        f.uid_from = f.uid_seen.saturating_add(1);
+        f.imap_status = None;
+    }
+    session.mailbox_changed();
 }
 
 #[uniffi::export]
@@ -240,9 +263,11 @@ impl Core {
     pub async fn set_download_settings(&self, account: u64, settings: DownloadSettings) -> Result<(), crate::CoreError> {
         self.call(move |s| {
             own_account(s, account)?;
+            let before = s.mailbox.listed_since(account, s.now());
             let keep = KeepOffline::from(settings.window).code();
             s.run("account.edit", &serde_json::json!({"id": account, "keepOffline": keep}))?;
             set_storage(s, settings.storage_mb)?;
+            longer_imap_window(s, account, before);
             Ok(())
         })
         .await?;

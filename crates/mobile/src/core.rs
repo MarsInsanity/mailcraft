@@ -242,8 +242,9 @@ impl Core {
         };
         let (jobs, inbox) = mpsc::sync_channel::<Job>(MAX_WAITING_JOBS);
         let memory_budget = host.memory_budget();
-        // The phone runs Microsoft (Graph) accounts only, for a clock-started round as for an asked one.
-        let mut send_receive = send_receive.graph_only();
+        // The phone runs Microsoft (Graph) accounts and IMAP accounts that sign in with a password,
+        // for a clock-started round as for an asked one.
+        let mut send_receive = send_receive.graph_only().with_imap();
         // Held before the driver starts, so that its first wake already leaves them out (an
         // account that is gone is let go when the app says the hold again: `hold_background_sync`).
         for account in held.iter().take(MOST_HELD) {
