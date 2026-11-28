@@ -148,6 +148,17 @@ pub struct SyncRequest {
     /// signs in with Google, and only while moves are switched on; empty otherwise.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub gmail_moves: Vec<GmailMove>,
+    /// On a device that keeps only so much (a phone, MB3.16), mail that arrived before this time
+    /// (its day, as the server's search reads days) isn't listed from the server at all: only the
+    /// account's mail to keep offline comes ([`crate::Mailbox::listed_since`]). `None` everywhere
+    /// else: every folder's newest mail, as many as [`SyncRequest::max_per_folder`] says.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub since: Option<Timestamp>,
+    /// The largest message downloaded whole, in bytes; of a larger one only its header is (a note
+    /// says so, and its size). 0 for the program's own largest (25 MB); a device that keeps only so
+    /// much takes less (a phone: the account's Download messages in full), and never more.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub largest: u64,
 }
 
 /// Most moves between Gmail's categories asked of Gmail's API in one run ([`SyncRequest::gmail_moves`]):
@@ -853,6 +864,11 @@ pub struct SyncResult {
     /// The run was called off before it had done all there was to do (in the last piece).
     #[serde(skip_serializing_if = "is_false")]
     pub stopped: bool,
+    /// A server turned the sign-in down (the password or token it was shown): asking again with
+    /// the same one changes nothing, and a host with no window asks the owner for it anew. Said in
+    /// the piece the refusal came in, and kept by [`SyncResult::absorb`].
+    #[serde(skip_serializing_if = "is_false")]
+    pub sign_in_refused: bool,
     /// How long this piece's part of the run took, and how many requests it made (#276).
     #[serde(skip_serializing_if = "Timings::is_empty")]
     pub timings: Timings,
@@ -938,9 +954,11 @@ impl SyncResult {
             progress: _,
             step: _,
             stopped: _,
+            sign_in_refused: _,
             timings: _,
         } = &later;
         (self.account, self.email) = (later.account, later.email);
+        self.sign_in_refused |= later.sign_in_refused;
         (self.partial, self.progress, self.step, self.stopped) = (later.partial, later.progress, later.step, later.stopped);
         self.timings.absorb(&later.timings);
         if !later.listed.is_empty() {

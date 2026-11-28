@@ -85,10 +85,22 @@ pub mod update_download;
 #[cfg(not(target_arch = "wasm32"))]
 mod xml_text;
 
-// (`cfg(test)` on its own line: that is how clippy knows test code, which may unwrap.)
+/// Fake IMAP, SMTP and HTTP servers on a loopback port, for this crate's tests and, through the
+/// `fake-servers` feature (a dev-dependency only, never in a build that ships), for the tests of
+/// the crates that sit on this one.
+#[cfg(any(test, feature = "fake-servers"))]
+#[cfg(not(target_arch = "wasm32"))]
+#[doc(hidden)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::arithmetic_side_effects, dead_code)]
+pub mod fake;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod imap_fetch;
 #[cfg(test)]
 #[cfg(not(target_arch = "wasm32"))]
-mod fake;
+mod imap_fetch_tests;
+#[cfg(test)]
+#[cfg(not(target_arch = "wasm32"))]
+mod phone_limits_tests;
 #[cfg(test)]
 #[cfg(not(target_arch = "wasm32"))]
 mod tests;

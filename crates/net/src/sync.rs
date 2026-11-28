@@ -156,7 +156,11 @@ pub(crate) fn sync_within(request: &SyncRequest, limits: Limits) -> SyncResult {
 
 /// [`sync_with`], told how far to go and what is known of the server from its name (the tests'
 /// servers are all on this machine).
-pub(crate) fn sync_as(request: &SyncRequest, limits: Limits, host: Host, cancel: &AtomicBool, emit: &mut dyn FnMut(SyncResult)) {
+pub(crate) fn sync_as(request: &SyncRequest, mut limits: Limits, host: Host, cancel: &AtomicBool, emit: &mut dyn FnMut(SyncResult)) {
+    // A device that keeps only so much takes smaller messages whole (MB3.16), never larger ones.
+    if request.largest > 0 {
+        limits.largest = limits.largest.min(request.largest);
+    }
     let mut run = Run {
         request,
         limits,
@@ -275,6 +279,7 @@ impl Run<'_> {
         if matches!(error, NetError::Proto(ProtoError::Io(why)) if why.to_string() == transport::STOPPED) {
             self.stopped = true;
         } else {
+            self.out.sign_in_refused |= error.is_refused_sign_in();
             self.out.problem(because(what, error));
         }
         !error.is_fatal()
@@ -769,6 +774,7 @@ fn exchange<'a>(run: &mut Run<'a>, sent: &[Message], host: Host) -> Option<Imap<
             kind,
             state,
             max_new: request.max_per_folder as usize,
+            since: request.since,
             arrived,
             place: (at + 1, count),
             gmail,
@@ -806,6 +812,7 @@ fn inbox_first<'r>(run: &mut Run<'r>, imap: &mut Imap<Stream<'r>>, states: &Stat
         kind: FolderKind::Inbox,
         state: Some(state),
         max_new: request.max_per_folder as usize,
+        since: request.since,
         arrived: &[],
         place: (1, 1),
         gmail: host.gmail,
@@ -1087,6 +1094,8 @@ struct FolderSync<'a> {
     state: Option<&'a FolderState>,
     /// How many of the mailbox's newest messages to have here; 0 for all of them.
     max_new: usize,
+    /// Mail that arrived before this day isn't listed ([`SyncRequest::since`]); `None` for all.
+    since: Option<Timestamp>,
     /// Messages a move of this run put here: the `UIDVALIDITY` they were put under, and their UIDs.
     arrived: &'a [(u32, u32)],
     /// Which of the run's mailboxes this is, and of how many.
@@ -1102,6 +1111,28 @@ struct FolderSync<'a> {
 }
 
 impl FolderSync<'_> {
+    /// How many of the mailbox's messages (`present`, in UID order) came before the window of a
+    /// device that keeps only so much ([`SyncRequest::since`], MB3.16): those below the lowest UID
+    /// the server's search finds since the window's first day, all of them when it finds none. A
+    /// server that can't say (or names more than a line holds) leaves the count alone: the limit
+    /// of how many to have still holds, and keeping within the device's limits takes what is
+    /// older back off afterwards. 0 without a window.
+    fn before_window(&self, imap: &mut Imap<Stream<'_>>, present: &BTreeMap<u32, &Fetched>) -> usize {
+        let Some(since) = self.since else { return 0 };
+        if present.is_empty() {
+            return 0;
+        }
+        let day = DateTime::from_timestamp(since, 0).date;
+        match imap.lowest_uid_since(day.year, day.month, day.day) {
+            Ok(Some(lowest)) => present.range(..lowest).count(),
+            Ok(None) => present.len(),
+            Err(e) => {
+                log::debug!("the server couldn't say where a folder's mail of the window starts: {e}");
+                0
+            }
+        }
+    }
+
     /// Read the mailbox and note what changed in the run's answer. Returns whether the
     /// connection is still good for the next mailbox.
     ///
@@ -1167,6 +1198,8 @@ impl FolderSync<'_> {
         // a smaller limit left out comes down once it is raised, and what left the folder here
         // without a word to the server (moved to another account) doesn't come back.
         let older = if self.max_new > 0 { present.len().saturating_sub(self.max_new) } else { 0 };
+        // And on a device that keeps only so much, what came before its window isn't listed either.
+        let older = older.max(self.before_window(imap, &present));
         let oldest = present.keys().nth(older).copied();
         let wanted: Vec<u32> = present
             .keys()

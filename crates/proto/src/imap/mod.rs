@@ -97,6 +97,8 @@ const MAX_SET_UIDS: usize = 500;
 const MAX_SET_TEXT: usize = 800;
 /// The most UIDs a search answers with that are taken in.
 const MAX_FOUND: usize = 1_000;
+/// The months as a search names a day (`date-month` of RFC 3501 §9).
+const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /// The most UIDs one of Gmail's searches ([`Imap::uid_search_gmail`]) answers with that are taken
 /// in: as many as fit the longest line read, at the longest a UID is written.
 pub const MAX_GMAIL_FOUND: usize = 5_000;
@@ -1121,6 +1123,35 @@ impl<S: Read + Write> Imap<S> {
         Ok(found.into_iter().collect())
     }
 
+    /// UID SEARCH SINCE <day>: the lowest UID of the open mailbox whose message arrived on that day
+    /// or later (its internal date, without its time and zone, RFC 3501 §6.4.4); `None` when there
+    /// is none. Only the lowest is kept, however many the server names. `month` is 1 to 12, `day`
+    /// 1 to 31 and `year` 1900 to 9999: anything else is refused unsent. An answer longer than
+    /// [`MAX_LINE`](crate::MAX_LINE) (more messages than a line holds) is read past and refused
+    /// ([`ProtoError::Rejected`]): the session goes on.
+    pub fn lowest_uid_since(&mut self, year: i32, month: u8, day: u8) -> Result<Option<u32>, ProtoError> {
+        let Some(name) = MONTHS.get(usize::from(month).wrapping_sub(1)).filter(|_| (1900..=9999).contains(&year) && (1..=31).contains(&day)) else {
+            return Err(ProtoError::Protocol(said!("not a day to search from")));
+        };
+        let mut lowest: Option<u32> = None;
+        let command = Command::new("UID SEARCH SINCE").arg(&format!("{day}-{name}-{year}"));
+        (self.skip_long, self.skipped) = (true, false);
+        let answer = self.run(command, &mut |values| {
+            if values.first().and_then(Value::atom).is_some_and(|word| word.eq_ignore_ascii_case("SEARCH")) {
+                for uid in values.iter().skip(1).filter_map(Value::number).filter(|uid| *uid != 0) {
+                    lowest = Some(lowest.map_or(uid, |was| was.min(uid)));
+                }
+            }
+        });
+        let skipped = std::mem::take(&mut self.skipped);
+        self.skip_long = false;
+        answer?;
+        if skipped {
+            return Err(ProtoError::Rejected(said!("the server's answer was longer than {kb} KB", kb = crate::MAX_LINE / 1024)));
+        }
+        Ok(lowest)
+    }
+
     fn store(&mut self, set: &str, add: bool, flags: &str) -> Result<(), ProtoError> {
         // No flags: nothing to ask of the server.
         if flags == "()" {
@@ -1430,5 +1461,7 @@ mod gmail_labels_tests;
 mod gmail_tests;
 #[cfg(test)]
 mod limits_tests;
+#[cfg(test)]
+mod since_tests;
 #[cfg(test)]
 mod tests;

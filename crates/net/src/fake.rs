@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: MailCraft contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Fake IMAP, SMTP and HTTP servers for the tests: plain TCP on a loopback port, speaking just
-//! enough of each protocol, with state the tests set up and look at.
+//! enough of each protocol, with state the tests set up and look at. This crate's tests use them,
+//! and so do the tests of the crates above it, through the `fake-servers` feature (a
+//! dev-dependency only: nothing here is in a build that ships).
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -33,8 +35,8 @@ impl Drop for Stop {
 
 /// A fake web server (a token endpoint, a name server that answers over HTTP): each request is
 /// answered with bytes of the test's choosing, and kept for the test to look at.
-pub(crate) struct FakeHttp {
-    pub(crate) port: u16,
+pub struct FakeHttp {
+    pub port: u16,
     _stop: Stop,
     requests: Arc<Mutex<Vec<String>>>,
 }
@@ -42,7 +44,7 @@ pub(crate) struct FakeHttp {
 impl FakeHttp {
     /// Answer request number `n` (from 0) with whatever `answer` makes of it. The request is the
     /// request line, the headers, an empty line and the body, as they came.
-    pub(crate) fn start(answer: impl Fn(usize, &str) -> Vec<u8> + Send + 'static) -> FakeHttp {
+    pub fn start(answer: impl Fn(usize, &str) -> Vec<u8> + Send + 'static) -> FakeHttp {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         let requests = Arc::new(Mutex::new(Vec::new()));
@@ -80,28 +82,28 @@ impl FakeHttp {
     }
 
     /// Answer every request with the same bytes.
-    pub(crate) fn answering(answer: Vec<u8>) -> FakeHttp {
+    pub fn answering(answer: Vec<u8>) -> FakeHttp {
         FakeHttp::start(move |_, _| answer.clone())
     }
 
     /// `http://127.0.0.1:{port}{path}`.
-    pub(crate) fn url(&self, path: &str) -> String {
+    pub fn url(&self, path: &str) -> String {
         format!("http://127.0.0.1:{}{path}", self.port)
     }
 
     /// How many requests have come.
-    pub(crate) fn asked(&self) -> usize {
+    pub fn asked(&self) -> usize {
         self.requests.lock().unwrap().len()
     }
 
     /// Request number `n`.
-    pub(crate) fn request(&self, n: usize) -> String {
+    pub fn request(&self, n: usize) -> String {
         self.requests.lock().unwrap()[n].clone()
     }
 }
 
 /// What a [`FakeKeptHttp`] does with a request.
-pub(crate) enum Kept {
+pub enum Kept {
     /// Write these bytes and wait for the next request on the same connection.
     Answer(Vec<u8>),
     /// Write these bytes and close the connection, saying nothing of it.
@@ -112,8 +114,8 @@ pub(crate) enum Kept {
 
 /// A fake web server that keeps its connections open: every connection has a thread of its
 /// own and is read request after request. It counts the connections it took.
-pub(crate) struct FakeKeptHttp {
-    pub(crate) port: u16,
+pub struct FakeKeptHttp {
+    pub port: u16,
     _stop: Stop,
     connections: Arc<Mutex<usize>>,
     requests: Arc<Mutex<Vec<String>>>,
@@ -122,7 +124,7 @@ pub(crate) struct FakeKeptHttp {
 impl FakeKeptHttp {
     /// Answer request number `n` (from 0, over all connections) as `answer` says, given the
     /// number of the connection it came on (from 0) and the request as it came.
-    pub(crate) fn start(answer: impl Fn(usize, usize, &str) -> Kept + Send + Sync + 'static) -> FakeKeptHttp {
+    pub fn start(answer: impl Fn(usize, usize, &str) -> Kept + Send + Sync + 'static) -> FakeKeptHttp {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         let (connections, requests) = (Arc::new(Mutex::new(0usize)), Arc::new(Mutex::new(Vec::new())));
@@ -169,22 +171,22 @@ impl FakeKeptHttp {
     }
 
     /// `http://127.0.0.1:{port}{path}`.
-    pub(crate) fn url(&self, path: &str) -> String {
+    pub fn url(&self, path: &str) -> String {
         format!("http://127.0.0.1:{}{path}", self.port)
     }
 
     /// How many connections it took.
-    pub(crate) fn connections(&self) -> usize {
+    pub fn connections(&self) -> usize {
         *self.connections.lock().unwrap()
     }
 
     /// How many requests have come.
-    pub(crate) fn asked(&self) -> usize {
+    pub fn asked(&self) -> usize {
         self.requests.lock().unwrap().len()
     }
 
     /// Request number `n`.
-    pub(crate) fn request(&self, n: usize) -> String {
+    pub fn request(&self, n: usize) -> String {
         self.requests.lock().unwrap()[n].clone()
     }
 }
@@ -213,29 +215,29 @@ fn read_one(reader: &mut BufReader<TcpStream>) -> Option<String> {
 }
 
 /// An HTTP answer with a JSON body and its length, that leaves the connection open.
-pub(crate) fn kept_answer(status: &str, body: &str) -> Vec<u8> {
+pub fn kept_answer(status: &str, body: &str) -> Vec<u8> {
     format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).into_bytes()
 }
 
 /// An HTTP answer with a JSON body and its length.
-pub(crate) fn json_answer(status: &str, body: &str) -> Vec<u8> {
+pub fn json_answer(status: &str, body: &str) -> Vec<u8> {
     format!("HTTP/1.1 {status}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
         .into_bytes()
 }
 
 #[derive(Clone)]
-pub(crate) struct FakeMessage {
-    pub(crate) uid: u32,
+pub struct FakeMessage {
+    pub uid: u32,
     /// As the server writes them: `\Seen \Flagged`.
-    pub(crate) flags: String,
-    pub(crate) internal_date: String,
-    pub(crate) body: Vec<u8>,
+    pub flags: String,
+    pub internal_date: String,
+    pub body: Vec<u8>,
     /// The size to report instead of the true one.
-    pub(crate) claimed_size: Option<u64>,
+    pub claimed_size: Option<u64>,
 }
 
 impl FakeMessage {
-    pub(crate) fn has(&self, flag: &str) -> bool {
+    pub fn has(&self, flag: &str) -> bool {
         self.flags.split_whitespace().any(|f| f.eq_ignore_ascii_case(flag))
     }
 
@@ -248,15 +250,15 @@ impl FakeMessage {
     }
 }
 
-pub(crate) struct FakeMailbox {
-    pub(crate) raw: String,
-    pub(crate) flags: String,
-    pub(crate) uid_validity: u32,
-    pub(crate) messages: Vec<FakeMessage>,
+pub struct FakeMailbox {
+    pub raw: String,
+    pub flags: String,
+    pub uid_validity: u32,
+    pub messages: Vec<FakeMessage>,
     /// Answer NO when it is opened.
-    pub(crate) refuse_open: bool,
+    pub refuse_open: bool,
     /// The UID the next message gets; 0 for one above the highest there is.
-    pub(crate) next_uid: u32,
+    pub next_uid: u32,
 }
 
 impl FakeMailbox {
@@ -279,99 +281,99 @@ impl FakeMailbox {
         self.messages.retain(|m| !gone(m));
     }
 
-    pub(crate) fn uids(&self) -> Vec<u32> {
+    pub fn uids(&self) -> Vec<u32> {
         self.messages.iter().map(|m| m.uid).collect()
     }
 }
 
 /// A shared fake stream; TLS is supplied by a test closure, not a dependency of this fake.
-pub(crate) trait MailIo: Read + Write {}
+pub trait MailIo: Read + Write {}
 impl<T: Read + Write> MailIo for T {}
 type StartTls = Arc<dyn Fn(Box<dyn MailIo>) -> Box<dyn MailIo> + Send + Sync>;
 
 #[derive(Default)]
-pub(crate) struct ImapWorld {
-    pub(crate) user: String,
-    pub(crate) password: String,
+pub struct ImapWorld {
+    pub user: String,
+    pub password: String,
     /// The access token that signs `user` in (XOAUTH2); empty for a server that takes none.
-    pub(crate) token: String,
+    pub token: String,
     /// Say the token may come with the command (SASL-IR).
-    pub(crate) sasl_ir: bool,
+    pub sasl_ir: bool,
     /// Offer the password-based PLAIN mechanism.
-    pub(crate) plain: bool,
+    pub plain: bool,
     /// Say a password isn't taken on this connection (`LOGINDISABLED`, RFC 3501 §6.2.3).
-    pub(crate) login_disabled: bool,
+    pub login_disabled: bool,
     /// A real TLS server for STARTTLS tests; none keeps the existing broken-handshake peer.
-    pub(crate) starttls_upgrade: Option<StartTls>,
-    pub(crate) mailboxes: Vec<FakeMailbox>,
+    pub starttls_upgrade: Option<StartTls>,
+    pub mailboxes: Vec<FakeMailbox>,
     /// Say STARTTLS is on offer (it isn't: what follows the go-ahead is no handshake).
-    pub(crate) offer_starttls: bool,
+    pub offer_starttls: bool,
     /// Know UID MOVE (RFC 6851), and say so.
-    pub(crate) can_move: bool,
+    pub can_move: bool,
     /// Know UID EXPUNGE and tell where copied and appended messages went (RFC 4315), and say so.
-    pub(crate) uidplus: bool,
+    pub uidplus: bool,
     /// What separates the levels of a mailbox name; `/` when not set.
-    pub(crate) delimiter: Option<char>,
+    pub delimiter: Option<char>,
     /// Answer NO to the download of this UID.
-    pub(crate) refuse_uid: Option<u32>,
+    pub refuse_uid: Option<u32>,
     /// Hang up instead of answering the download of this UID.
-    pub(crate) hang_up_at_uid: Option<u32>,
+    pub hang_up_at_uid: Option<u32>,
     /// Answer NO to every command, once signed in, whose line has one of these in it.
-    pub(crate) refuse: Vec<String>,
+    pub refuse: Vec<String>,
     /// Hang up instead of answering a command whose line has this in it.
-    pub(crate) hang_up_on: Option<String>,
+    pub hang_up_on: Option<String>,
     /// Once, keep a message put in a mailbox by an APPEND whose line has this in it, and hang up
     /// instead of saying so.
-    pub(crate) hang_up_after: Option<String>,
+    pub hang_up_after: Option<String>,
     /// Hang up half way through the download of this UID.
-    pub(crate) cut_at_uid: Option<u32>,
+    pub cut_at_uid: Option<u32>,
     /// Say nothing more, and keep the connection open, from a command whose line has this in it.
-    pub(crate) stall_on: Option<String>,
+    pub stall_on: Option<String>,
     /// Answer a command whose line has this in it one byte at a time, with a pause after each.
-    pub(crate) drip_on: Option<(String, Duration)>,
+    pub drip_on: Option<(String, Duration)>,
     /// What to say, once signed in, in place of the truth to a command whose line has the first
     /// text in it: the second, as it stands, but for `{tag}`, which is the command's tag.
-    pub(crate) answers: Vec<(String, String)>,
+    pub answers: Vec<(String, String)>,
     /// What to say in place of the truth about where copied messages went (the text of the `COPYUID` code).
-    pub(crate) copyuid: Option<String>,
+    pub copyuid: Option<String>,
     /// Behave as Gmail does, and say so (`X-GM-EXT-1`): a mailbox is a label, and the `\All`
     /// mailbox has every message that is not in `\Trash`. A message is known by its bytes. A move
     /// to `\All` only takes the label away, and puts no second copy there; a move out of `\All`
     /// adds a label and leaves the message in it; a move to `\Trash` takes the message out of
     /// every other mailbox; and a message expunged from a label is still in `\All`.
-    pub(crate) gmail: bool,
+    pub gmail: bool,
     /// For a server that behaves as Gmail does: the mailbox, the UID and the word Gmail's search
     /// finds it by after `category:` (`social`) of each message that is in one of Gmail's
     /// categories other than Primary. Such a server answers `UID SEARCH UID <set> UNDELETED
     /// X-GM-RAW "category:…"` and gives each message an `X-GM-MSGID` (its UID plus [`GMAIL_IDS`]).
-    pub(crate) gmail_categories: Vec<(String, u32, String)>,
+    pub gmail_categories: Vec<(String, u32, String)>,
     /// Gmail's search finds messages marked as deleted too, `UNDELETED` or not.
-    pub(crate) gmail_finds_deleted: bool,
+    pub gmail_finds_deleted: bool,
     /// For a server that behaves as Gmail does: the mailbox, the UID and what goes between the
     /// parentheses of `X-GM-LABELS (…)` for each message that has labels (#1153), as it stands, so
     /// that a test can write anything there; a message not named has `X-GM-LABELS ()`.
-    pub(crate) gmail_labels: Vec<(String, u32, String)>,
+    pub gmail_labels: Vec<(String, u32, String)>,
     /// Don't know STATUS: answer BAD to it, as a very old server would.
-    pub(crate) no_status: bool,
+    pub no_status: bool,
     /// Know IDLE (RFC 2177), and say so. While a client idles, every line in `idle_events` is
     /// sent to it, once, as the server's own news (`* 3 EXISTS`).
-    pub(crate) idle: bool,
-    pub(crate) idle_events: Vec<String>,
+    pub idle: bool,
+    pub idle_events: Vec<String>,
     /// End the next IDLE the way a server may on its own (the tagged OK), after this many polls
     /// of 20 ms; `None` for never.
-    pub(crate) idle_ends_after: Option<usize>,
+    pub idle_ends_after: Option<usize>,
     /// Hang up on an idling client, once, after this many polls of 20 ms.
-    pub(crate) idle_hangs_up_after: Option<usize>,
+    pub idle_hangs_up_after: Option<usize>,
     /// How many clients are idling now, and how many IDLE commands have been taken in all.
-    pub(crate) idling: usize,
-    pub(crate) idles: usize,
+    pub idling: usize,
+    pub idles: usize,
     /// The mailboxes subscribed to.
-    pub(crate) subscribed: Vec<String>,
+    pub subscribed: Vec<String>,
     /// Personal IMAP namespace `(prefix, delimiter)` to advertise via `NAMESPACE`.
-    pub(crate) namespace: Option<(String, String)>,
+    pub namespace: Option<(String, String)>,
     /// Every line received.
-    pub(crate) log: Vec<String>,
-    pub(crate) connections: usize,
+    pub log: Vec<String>,
+    pub connections: usize,
 }
 
 impl ImapWorld {
@@ -390,57 +392,57 @@ impl ImapWorld {
         format!("IMAP4rev1 SPECIAL-USE{xoauth2}{plain}{sasl_ir}{starttls}{can_move}{uidplus}{gmail}{idle}{namespace}{no_login}")
     }
 
-    pub(crate) fn mailbox(&mut self, raw: &str) -> &mut FakeMailbox {
+    pub fn mailbox(&mut self, raw: &str) -> &mut FakeMailbox {
         self.mailboxes.iter_mut().find(|m| m.raw == raw).unwrap()
     }
 
     /// How many commands had `text` in them.
-    pub(crate) fn sent(&self, text: &str) -> usize {
+    pub fn sent(&self, text: &str) -> usize {
         self.log.iter().filter(|line| line.contains(text)).count()
     }
 }
 
 /// A message the fake SMTP server accepted.
-pub(crate) struct Delivery {
-    pub(crate) from: String,
-    pub(crate) recipients: Vec<String>,
+pub struct Delivery {
+    pub from: String,
+    pub recipients: Vec<String>,
     /// The message as it was before dot-stuffing.
-    pub(crate) data: String,
+    pub data: String,
 }
 
 #[derive(Default)]
-pub(crate) struct SmtpWorld {
-    pub(crate) user: String,
-    pub(crate) password: String,
+pub struct SmtpWorld {
+    pub user: String,
+    pub password: String,
     /// Offer AUTH PLAIN and LOGIN, and insist on a sign-in before taking mail.
-    pub(crate) auth: bool,
+    pub auth: bool,
     /// With `auth`: offer a sign-in and take mail without one all the same (a relay).
-    pub(crate) auth_optional: bool,
+    pub auth_optional: bool,
     /// The access token that signs `user` in (XOAUTH2, insisted on likewise); empty for a server that takes none.
-    pub(crate) token: String,
+    pub token: String,
     /// Say STARTTLS is on offer (it isn't: what follows the go-ahead is no handshake).
-    pub(crate) offer_starttls: bool,
+    pub offer_starttls: bool,
     /// Recipients to answer 550 for.
-    pub(crate) refuse: Vec<String>,
+    pub refuse: Vec<String>,
     /// With `auth` and `auth_optional`: take MAIL FROM, then refuse every recipient of a connection that hasn't
     /// signed in as a relay does ("Relay access denied").
-    pub(crate) deny_relay: bool,
-    pub(crate) delivered: Vec<Delivery>,
+    pub deny_relay: bool,
+    pub delivered: Vec<Delivery>,
     /// Every line received (not the messages).
-    pub(crate) log: Vec<String>,
-    pub(crate) connections: usize,
-    pub(crate) sign_ins: usize,
+    pub log: Vec<String>,
+    pub connections: usize,
+    pub sign_ins: usize,
 }
 
 /// A fake server and its state.
-pub(crate) struct Fake<W> {
-    pub(crate) port: u16,
+pub struct Fake<W> {
+    pub port: u16,
     _stop: Stop,
     world: Arc<Mutex<W>>,
 }
 
-pub(crate) type FakeImap = Fake<ImapWorld>;
-pub(crate) type FakeSmtp = Fake<SmtpWorld>;
+pub type FakeImap = Fake<ImapWorld>;
+pub type FakeSmtp = Fake<SmtpWorld>;
 
 impl<W: Send + 'static> Fake<W> {
     /// Listen on a free loopback port and serve every connection on its own thread.
@@ -463,24 +465,24 @@ impl<W: Send + 'static> Fake<W> {
     }
 
     /// The state itself, for a thread of the test's own to change.
-    pub(crate) fn world_handle(&self) -> Arc<Mutex<W>> {
+    pub fn world_handle(&self) -> Arc<Mutex<W>> {
         self.world.clone()
     }
 
     /// The server's state, to set up or to look at.
-    pub(crate) fn world(&self) -> MutexGuard<'_, W> {
+    pub fn world(&self) -> MutexGuard<'_, W> {
         self.world.lock().unwrap()
     }
 }
 
 impl Fake<ImapWorld> {
-    pub(crate) fn imap(world: ImapWorld) -> FakeImap {
+    pub fn imap(world: ImapWorld) -> FakeImap {
         Fake::start(world, serve_imap)
     }
 }
 
 impl Fake<SmtpWorld> {
-    pub(crate) fn smtp(world: SmtpWorld) -> FakeSmtp {
+    pub fn smtp(world: SmtpWorld) -> FakeSmtp {
         Fake::start(world, serve_smtp)
     }
 }
@@ -555,6 +557,17 @@ fn header_has(message: &[u8], field: &str, text: &str) -> bool {
         .any(|(name, value)| name.trim().eq_ignore_ascii_case(field) && value.to_ascii_lowercase().contains(&text.to_ascii_lowercase()))
 }
 
+/// The day of an IMAP date (`4-Oct-2026`, or an internal date, `14-Oct-2026 16:00:00 +0000`) as
+/// (year, month, day), to compare; `None` for one that isn't.
+fn day_of(text: &str) -> Option<(i32, u32, u32)> {
+    const MONTHS: [&str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+    let day = text.split_whitespace().next()?;
+    let mut parts = day.split('-');
+    let (d, m, y) = (parts.next()?.parse().ok()?, parts.next()?.to_ascii_lowercase(), parts.next()?.parse().ok()?);
+    let m = MONTHS.iter().position(|name| *name == m)? as u32 + 1;
+    Some((y, m, d))
+}
+
 /// Whether `uid` is in a set like `1:*` or `5,9,12:20`.
 fn in_set(set: &str, uid: u32) -> bool {
     let number = |s: &str| if s == "*" { u32::MAX } else { s.parse().unwrap_or(0) };
@@ -569,7 +582,7 @@ fn quote(name: &str) -> String {
 }
 
 /// What a server that behaves as Gmail does adds to a message's UID for its `X-GM-MSGID`.
-pub(crate) const GMAIL_IDS: u64 = 1_500_000_000_000_000_000;
+pub const GMAIL_IDS: u64 = 1_500_000_000_000_000_000;
 
 fn serve_imap(stream: TcpStream, shared: Arc<Mutex<ImapWorld>>) {
     let socket = stream.try_clone().ok();
@@ -896,6 +909,19 @@ fn serve_imap(stream: TcpStream, shared: Arc<Mutex<ImapWorld>>) {
                                 .iter()
                                 .filter(|m| (world.gmail_finds_deleted || !m.has("\\Deleted")) && in_set(&said[2], m.uid))
                                 .filter(|m| world.gmail_categories.iter().any(|(at, uid, c)| *at == mailbox.raw && *uid == m.uid && *c == wanted))
+                                .map(|m| format!(" {}", m.uid))
+                                .collect();
+                            reply.extend(format!("* SEARCH{found}\r\n{tag} OK found\r\n").bytes());
+                        }
+                        None => reply.extend(format!("{tag} BAD what\r\n").bytes()),
+                    },
+                    // `UID SEARCH SINCE <day>`: by each message's internal date, its time and zone left out.
+                    Some(mailbox) if said.len() == 3 && asked(1, "SINCE") => match day_of(&said[2]) {
+                        Some(from) => {
+                            let found: String = mailbox
+                                .messages
+                                .iter()
+                                .filter(|m| day_of(&m.internal_date).is_some_and(|day| day >= from))
                                 .map(|m| format!(" {}", m.uid))
                                 .collect();
                             reply.extend(format!("* SEARCH{found}\r\n{tag} OK found\r\n").bytes());
