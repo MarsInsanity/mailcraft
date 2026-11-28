@@ -84,7 +84,11 @@ internal fun ComposerRoute(
     ComposerScreen(texts, ui, actions, ComposerPickers(file = { files.launch("*/*") }, picture = { picture.launch("image/*") }), modifier)
 }
 
-/** Keeps the message when the app is no longer in front (another app, the home screen, the screen turning off). */
+/**
+ * Keeps the message when the app is no longer in front (another app, the home screen, the screen turning off).
+ * The save is sent to the core behind what was typed, on a scope that outlives the window, so it completes
+ * even when the window goes away a moment later (made again, or for good); nothing waits on the main thread.
+ */
 @Composable
 private fun KeepWhenLeft(onSave: () -> Unit) {
     val lifecycle = activityOf(LocalContext.current)?.lifecycle

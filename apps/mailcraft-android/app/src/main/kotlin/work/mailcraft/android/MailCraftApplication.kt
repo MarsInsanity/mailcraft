@@ -45,6 +45,9 @@ class MailCraftApplication : Application() {
     /** Outlives every window: the sign-in, the account work and the save in `onStop` run here. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    /** [scope], for a window's work that must not end with the window: what the composer sends to the core. */
+    internal val lasting: CoroutineScope get() = scope
+
     /** The one reader of the core's events (a window never reads them itself). */
     private val events = EventDispatcher()
 

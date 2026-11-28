@@ -1,0 +1,1 @@
+- On Android, the message being written stays open when the window is made again (dark mode turned on or off, the app's or the phone's language changed, the font or display size changed), and opens again from its draft when Android ended the app in the background. What was typed just before the app was left reaches Drafts even when the window goes away a moment later.

@@ -4,6 +4,7 @@
 
 package work.mailcraft.android
 
+import androidx.compose.runtime.snapshots.Snapshot
 import uniffi.mailcraft_mobile.AddressRecord
 import uniffi.mailcraft_mobile.ComposeFile
 import uniffi.mailcraft_mobile.ComposeFormat
@@ -17,6 +18,21 @@ import uniffi.mailcraft_mobile.ListMark
 import uniffi.mailcraft_mobile.RecipientLine
 import uniffi.mailcraft_mobile.RecipientRecord
 import uniffi.mailcraft_mobile.SuggestionRecord
+
+/**
+ * Runs [body] in a snapshot of its own that is never applied, so that the Compose state a [ComposeHost] writes stays
+ * out of the global snapshot. Written there on the test thread, outside any frame, it would hold up the apply
+ * notices that a screenshot test run earlier in the same JVM set going, and later screenshots would miss the pass
+ * that lays them out a second time.
+ */
+internal fun inOwnSnapshot(body: () -> Unit) {
+    val snapshot = Snapshot.takeMutableSnapshot()
+    try {
+        snapshot.enter(body)
+    } finally {
+        snapshot.dispose()
+    }
+}
 
 /** Invented people, all on example.org. */
 internal object Cast {
@@ -63,6 +79,12 @@ internal class FakeCompose(var view: ComposeView = composeView()) : ComposeSourc
     var refuseEdits: String? = null
     var sendAnswer: SendResult = SendResult.Sent(queued = true)
     var saveWorks = true
+
+    /** The draft a save keeps the message as. */
+    var draftId = 40uL
+
+    /** When set, a save waits for it: a save still on its way to the core. */
+    var saveGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     val suggestions = mutableListOf<SuggestionRecord>()
     val signatures = mapOf(1uL to "Avery", 2uL to "Support", 3uL to "")
     var onEdit: (ComposeView) -> ComposeView = { it }
@@ -140,9 +162,11 @@ internal class FakeCompose(var view: ComposeView = composeView()) : ComposeSourc
 
     override suspend fun accounts(): List<FromChoice> = accountList
 
-    override suspend fun save(compose: ULong): Boolean {
+    override suspend fun save(compose: ULong): ULong? {
         calls += "save"
-        return saveWorks
+        saveGate?.await()
+        calls += "saved"
+        return draftId.takeIf { saveWorks }
     }
 
     override suspend fun send(compose: ULong): SendResult {

@@ -86,12 +86,11 @@ internal class CoreCompose(
         }
     }
 
-    override suspend fun save(compose: ULong): Boolean = withContext(dispatcher) {
+    override suspend fun save(compose: ULong): ULong? = withContext(dispatcher) {
         try {
             core.composeSave(compose)
-            true
         } catch (_: CoreException) {
-            false
+            null
         }
     }
 

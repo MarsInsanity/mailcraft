@@ -58,8 +58,8 @@ internal interface ComposeSource {
 
     suspend fun accounts(): List<FromChoice>
 
-    /** Keeps the message in Drafts; whether it could. */
-    suspend fun save(compose: ULong): Boolean
+    /** Keeps the message in Drafts: the draft's id, or null when it could not be kept. */
+    suspend fun save(compose: ULong): ULong?
 
     /** Queues the message; the answer says whether it waits for the next check for mail. */
     suspend fun send(compose: ULong): SendResult
@@ -103,6 +103,29 @@ internal sealed interface ComposeDone {
     data object Closed : ComposeDone
 }
 
+/**
+ * The draft in Drafts a message being written is kept as: what the window records so that the message opens
+ * again where it was left after Android ended the app. [own] when only the app's own saves put it there (it
+ * was not opened from Drafts), so that Don't Save still takes it out again.
+ */
+internal data class KeptCompose(val draft: ULong, val own: Boolean) {
+    /** How the message is opened again. */
+    val start: ComposeStart get() = if (own) ComposeStart.Kept(draft) else ComposeStart.Draft(draft)
+
+    companion object {
+        /** What was recorded, read back as nothing when it is not a draft's id. */
+        fun read(draft: Long?, own: Boolean?): KeptCompose? =
+            draft?.takeIf { it != 0L }?.let { KeptCompose(it.toULong(), own ?: true) }
+
+        /** What a message started as [start] is kept as before the core has saved it: a draft it continues. */
+        fun of(start: ComposeStart): KeptCompose? = when (start) {
+            is ComposeStart.Draft -> KeptCompose(start.id, own = false)
+            is ComposeStart.Kept -> KeptCompose(start.id, own = true)
+            else -> null
+        }
+    }
+}
+
 /** What the composer draws. */
 internal data class ComposeUi(
     val view: ComposeView? = null,
@@ -122,6 +145,8 @@ internal data class ComposeUi(
     val edits: Int = 0,
     val sending: Boolean = false,
     val saved: Boolean = false,
+    /** The draft the message is kept as, once the core has put it in Drafts (or it was opened from there). */
+    val kept: KeptCompose? = null,
     val notice: ComposeNotice? = null,
     /** What was left out of a share, in the program's words, kept on the screen until the owner has read it. */
     val skipped: String? = null,
@@ -137,15 +162,27 @@ internal data class ComposeUi(
  * every change goes to the core in order, as one replacement of a range of the text, and the core's view
  * (its spans, lists and pictures) is taken in when nothing is waiting. The core does the quoting, the
  * signature, the drafts and the sending; here nothing is built from a message's words but what the owner writes.
+ *
+ * What goes to the core (the start, every change, the saves, the close) runs on [keep], a scope that outlives
+ * the window: what was typed and the save asked for when the window was left reach the core even when the
+ * window goes away a moment later. [scope] is the window's, for the suggestions it shows. With
+ * [keepFirstChange] the first change is kept in Drafts as soon as the core has it, so that the draft holding
+ * the message is known before Android can stop the window (whose saved state is written just after it stops,
+ * before the save on leaving has answered).
  */
 internal class ComposeController(
     private val source: ComposeSource,
     private val scope: CoroutineScope,
+    private val keep: CoroutineScope = scope,
+    private val keepFirstChange: Boolean = false,
 ) {
     private val state = MutableStateFlow(ComposeUi())
     val ui: StateFlow<ComposeUi> get() = state
 
     private sealed interface Op {
+        /** It changes the message (a save, a send or a close does not). */
+        val changes: Boolean get() = true
+
         class Edit(val edit: BodyEdit) : Op
 
         class Format(val format: ComposeFormat, val from: Int, val to: Int) : Op
@@ -162,11 +199,17 @@ internal class ComposeController(
 
         class Picture(val bytes: ByteArray, val alt: String, val at: Int) : Op
 
-        data object Save : Op
+        data object Save : Op {
+            override val changes get() = false
+        }
 
-        data object Send : Op
+        data object Send : Op {
+            override val changes get() = false
+        }
 
-        class Close(val discard: Boolean) : Op
+        class Close(val discard: Boolean) : Op {
+            override val changes get() = false
+        }
     }
 
     private val ops = Channel<Op>(Channel.UNLIMITED)
@@ -178,24 +221,33 @@ internal class ComposeController(
     @Volatile
     private var finished = false
 
+    /** The window let go of the message for good: what is waiting still reaches the core, then it is closed. */
+    @Volatile
+    private var released = false
+
     /**
      * Opens a message: nothing else is open here at once. [files] are attached once it is open (shared from
-     * another app, already read under the caps), and [told] is what is said about what was refused.
+     * another app, already read under the caps), and [told] is what is said about what was refused. A [quiet]
+     * start that can't be made ends without a word (a message opened again after the app was ended, whose
+     * draft is gone).
      */
-    fun start(start: ComposeStart, files: List<SharedFile> = emptyList(), told: String? = null) {
+    fun start(start: ComposeStart, files: List<SharedFile> = emptyList(), told: String? = null, quiet: Boolean = false) {
         if (started) return
         started = true
-        scope.launch {
+        // A draft continued is known as one from the start, before the core has answered.
+        KeptCompose.of(start)?.let { kept -> state.update { it.copy(kept = kept) } }
+        keep.launch {
             when (val first = source.start(start)) {
                 is ComposeResult.Ok -> {
-                    // Left while it was being started: the message is let go of, not shown.
-                    if (finished) {
-                        source.close(first.view.compose, true)
+                    val accounts = source.accounts()
+                    // Left while it was being started: the message is let go of, not shown (a draft it
+                    // continues stays as it was).
+                    if (finished || released) {
+                        source.close(first.view.compose, KeptCompose.of(start) == null)
                         return@launch
                     }
                     compose = first.view.compose
-                    val accounts = source.accounts()
-                    state.value = shown(first.view, ComposeUi(accounts = accounts))
+                    state.value = shown(first.view, ComposeUi(accounts = accounts, kept = state.value.kept))
                     loadPictures(first.view)
                     run()
                     files.forEach { enqueue(Op.Attach(it.name, it.bytes)) }
@@ -205,7 +257,8 @@ internal class ComposeController(
                 }
                 is ComposeResult.Failed -> {
                     started = false
-                    state.value = ComposeUi(failed = first.why)
+                    if (quiet) finished = true
+                    state.value = if (quiet) ComposeUi(done = ComposeDone.Closed) else ComposeUi(failed = first.why)
                 }
             }
         }
@@ -224,10 +277,16 @@ internal class ComposeController(
     }
 
     private fun run() {
-        scope.launch {
+        keep.launch {
+            var firstKept = false
             for (op in ops) {
                 handle(op)
                 waiting.decrementAndGet()
+                // Right behind the first change, ahead of anything queued after it.
+                if (keepFirstChange && !firstKept && op.changes && state.value.kept == null) {
+                    firstKept = true
+                    handle(Op.Save)
+                }
             }
         }
     }
@@ -391,6 +450,18 @@ internal class ComposeController(
         state.value = ComposeUi()
     }
 
+    /**
+     * The window that held the message went for good (the owner swept the app away, say): what is waiting,
+     * the save asked for when the window was left among it, still reaches the core, and then the message is
+     * closed as closing it does, its changes kept in Drafts. Nothing more is shown.
+     */
+    fun release() {
+        if (released) return
+        released = true
+        if (state.value.view != null && !finished) enqueue(Op.Close(discard = false))
+        ops.close()
+    }
+
     private suspend fun handle(op: Op) {
         val id = compose
         if (finished) return
@@ -403,7 +474,9 @@ internal class ComposeController(
             is Op.Attach -> take(source.attach(id, op.name, op.bytes))
             is Op.RemoveFile -> take(source.removeFile(id, op.index))
             is Op.Picture -> take(source.picture(id, op.bytes, op.alt, op.at))
-            Op.Save -> if (source.save(id)) state.update { it.copy(saved = true) }
+            Op.Save -> source.save(id)?.let { draft ->
+                state.update { it.copy(saved = true, kept = KeptCompose(draft, own = it.kept?.own ?: true)) }
+            }
             Op.Send -> when (val sent = source.send(id)) {
                 is SendResult.Sent -> {
                     finished = true

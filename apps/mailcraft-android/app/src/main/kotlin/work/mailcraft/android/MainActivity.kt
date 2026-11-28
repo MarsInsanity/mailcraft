@@ -58,7 +58,10 @@ import uniffi.mailcraft_mobile.Core
  * Android 12 and before.
  */
 class MainActivity : AppCompatActivity() {
-    /** What outlives this window when Android makes it again: a file handed over, the calendar's editor. */
+    /**
+     * What outlives this window when Android makes it again: a file handed over, the calendar's editor, the
+     * message being written.
+     */
     private val window: WindowModel by lazy { ViewModelProvider(this)[WindowModel::class.java] }
 
     /** What another app asked for (a mailto: link, a share), until the window has taken it up. */
@@ -288,7 +291,7 @@ private fun CoreShell(
     val scope = rememberCoroutineScope()
     val pictured = rememberPictures(core, list, scope, appContext)
     val pictures = pictured.stack
-    val writing = rememberComposeHost(core, texts, scope)
+    val writing = rememberWriting(core, texts, window, scope)
     TakeIncoming(texts, asked, writing, appContext)
     // A pull to refresh brings the account whose folder is on screen (all of them for a search of every account).
     val pullFor by rememberUpdatedState(pullAccount(accounts, folder?.id, query))
@@ -349,6 +352,18 @@ private fun CoreShell(
         calendar = calendar.pane,
         requestTab = calendar.requestTab, onTabRequested = calendar.onTabRequested,
     )
+}
+
+/**
+ * The message being written: kept by the window's model, so that it stays open when Android makes the window
+ * again and opens again after Android ended the app, with what goes to the core on the application's scope;
+ * without a model (a preview) it lives as long as the composition.
+ */
+@Composable
+private fun rememberWriting(core: Core, texts: Texts, window: WindowModel?, scope: CoroutineScope): ComposeHost {
+    val lasting = (LocalContext.current.applicationContext as? MailCraftApplication)?.lasting
+    if (window != null && lasting != null) return remember(window, core) { window.composer(core, texts, lasting) }
+    return rememberComposeHost(core, texts, scope)
 }
 
 /** What the Settings pages draw, and what they do, with the system's own settings and web links. */

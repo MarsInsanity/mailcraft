@@ -5,7 +5,7 @@
 package work.mailcraft.android
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,10 +14,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.MutableStateFlow
-import androidx.compose.runtime.collectAsState
 import uniffi.mailcraft_mobile.ComposeStart
 import uniffi.mailcraft_mobile.Core
 
@@ -51,18 +53,31 @@ internal fun composerActions(c: ComposeController?): ComposerActions = if (c == 
 
 private val Idle = MutableStateFlow(ComposeUi())
 
+/** What the window follows of the message being written: the draft it is kept as, and its end. */
+private data class Followed(val kept: KeptCompose?, val done: ComposeDone?)
+
 /**
  * Where the message being written lives for the window: one at a time, started from a reply button, the new
  * message button or a `mailto:` link, ended when it is sent, kept as a draft or discarded, with what is said
  * about that left for the shell to show once.
+ *
+ * The window's model keeps it ([WindowModel.composer]), so that the message stays open when Android makes the
+ * window again (a change of theme, language, font size or display size). [scope] is the window's: it reads what
+ * was shared and follows the message, and [record] keeps the draft the message is kept as with the window's
+ * saved state, so that the message opens again after Android ended the app in the background ([restore]).
+ * What goes to the core runs on [keep], which outlives the window: the save asked for when the window is left
+ * is never cut off by the window going away.
  */
 internal class ComposeHost(
-    private val core: Core,
+    private val sources: () -> ComposeSource,
     private val texts: Texts,
     private val scope: CoroutineScope,
+    private val keep: CoroutineScope = scope,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val record: (KeptCompose?) -> Unit = {},
 ) {
     private var controller by mutableStateOf<ComposeController?>(null)
+    private var following: Job? = null
 
     /** What is to be said once. */
     var snack by mutableStateOf<String?>(null)
@@ -80,12 +95,24 @@ internal class ComposeHost(
         blocked = null
     }
 
+    // The first change is kept in Drafts at once: the window then has the draft to record before it can be stopped.
+    private fun made() = ComposeController(sources(), scope, keep, keepFirstChange = true)
+
     fun begin(start: ComposeStart) {
         if (controller != null) return
-        controller = ComposeController(CoreCompose(core), scope).also { it.start(start) }
+        hold(made().also { it.start(start) })
     }
 
     fun newMessage() = begin(ComposeStart.New(0uL, null))
+
+    /**
+     * Opens again the message the window had open when Android ended the app, from the draft the core saved.
+     * A draft that is gone meanwhile (sent or deleted elsewhere) opens nothing, and nothing is said.
+     */
+    fun restore(kept: KeptCompose) {
+        if (controller != null) return
+        hold(made().also { it.start(kept.start, quiet = true) })
+    }
 
     /**
      * Another app asked for a message: a `mailto:` link (the core reads it, and the message is only ever
@@ -121,7 +148,7 @@ internal class ComposeHost(
                         ComposeStart.Shared(0uL, incoming.subject, incoming.text.orEmpty())
                     }
                     val told = load.refusals.takeIf { it.isNotEmpty() }?.let { refusalText(texts, it) }
-                    controller = ComposeController(CoreCompose(core), scope).also { it.start(start, load.files, told) }
+                    hold(made().also { it.start(start, load.files, told) })
                 }
             }
         }
@@ -138,21 +165,57 @@ internal class ComposeHost(
 
     fun actions(): ComposerActions = composerActions(controller)
 
-    /** The composer's state, and the end of a message taken in: it is said and let go of. */
+    /** The composer's state. */
     @Composable
     fun ui(): ComposeUi {
-        val current = controller
-        val state by (current?.ui ?: Idle).collectAsState()
-        LaunchedEffect(state.done) {
-            val done = state.done ?: return@LaunchedEffect
-            snack = doneText(texts, done)
-            current?.reset()
+        val state by (controller?.ui ?: Idle).collectAsState()
+        return state
+    }
+
+    /**
+     * The window's model went for good (the owner swept the app away, say): what is waiting, the save asked for
+     * when the window was left among it, still reaches the core, and the message is closed with its changes kept
+     * in Drafts ([ComposeController.release]).
+     */
+    fun release() {
+        following?.cancel()
+        following = null
+        controller?.release()
+        controller = null
+    }
+
+    /**
+     * Follows [c] on the window's scope: while it is open the draft it is kept as is recorded, and its end is said
+     * once and it is let go of (whether or not a window is drawing it then).
+     */
+    private fun hold(c: ComposeController) {
+        following?.cancel()
+        controller = c
+        following = scope.launch {
+            c.ui.map { Followed(it.kept, it.done) }.distinctUntilChanged().collect { now ->
+                val done = now.done
+                if (done == null) {
+                    record(now.kept)
+                } else {
+                    snack = doneText(texts, done)
+                    letGo(c)
+                }
+            }
+        }
+    }
+
+    private fun letGo(c: ComposeController) {
+        if (controller === c) {
+            following?.cancel()
+            following = null
             controller = null
         }
-        return state
+        c.reset()
+        record(null)
     }
 }
 
+/** A host that lives as long as the composition, for a window without a model of its own (a preview). */
 @Composable
 internal fun rememberComposeHost(core: Core, texts: Texts, scope: CoroutineScope): ComposeHost =
-    remember(core) { ComposeHost(core, texts, scope) }
+    remember(core) { ComposeHost({ CoreCompose(core) }, texts, scope) }
